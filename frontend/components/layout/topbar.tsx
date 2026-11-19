@@ -27,6 +27,7 @@ import {
   Clock,
   CheckCircle2,
   Lock,
+  Globe,
 } from "lucide-react";
 import { useMounted } from "@/lib/use-mounted";
 import {
@@ -408,6 +409,15 @@ function TopbarContent() {
 
                   {/* Quick Links */}
                   <div className="mt-2 border-t border-border pt-2 space-y-0.5">
+                    <Link
+                      href="/"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-foreground transition hover:bg-muted"
+                    >
+                      <Globe size={14} className="text-[#CDAD69]" />
+                      <span>View Public Website</span>
+                    </Link>
+
                     {session?.role !== "Front Desk" ? (
                       <Link
                         href="/settings"

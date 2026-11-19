@@ -387,7 +387,7 @@ export function MemberTable() {
               setFormErrors({});
               setIsAddMemberOpen(true);
             }}
-            className="flex items-center justify-center gap-2 rounded-lg bg-[#C9A04F] px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-[#b68d3e]"
+            className="flex items-center justify-center gap-2 rounded-lg bg-[#1A1815] px-4 py-2.5 text-sm font-semibold text-[#FAF8F5] transition hover:bg-[#8E735B]"
           >
             <Plus size={18} />
             <span>Add Member</span>
@@ -688,7 +688,7 @@ export function MemberTable() {
 
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#C9A04F] px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-[#b68d3e]"
+                  className="rounded-lg bg-[#1A1815] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] transition hover:bg-[#8E735B]"
                 >
                   Save Member
                 </button>

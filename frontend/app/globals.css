@@ -10,12 +10,46 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
-  --color-gold: #C9A04F;
+  --color-gold: #CDAD69;
   --color-gold-hover: #b68d3e;
   --color-gold-light: #dfbe74;
-  --color-gold-muted: rgba(201, 160, 79, 0.15);
-  --color-gold-border: rgba(201, 160, 79, 0.35);
-  --color-gold-glow: rgba(201, 160, 79, 0.25);
+  --color-gold-muted: rgba(205, 173, 105, 0.15);
+  --color-gold-border: rgba(205, 173, 105, 0.35);
+  --color-gold-glow: rgba(205, 173, 105, 0.25);
+
+  --font-serif: "Playfair Display", "Cormorant Garamond", Georgia, Cambria, "Times New Roman", serif;
+
+  /* Quiet Luxury & Warm Ivory Palette */
+  --color-ivory: #FAF8F5;
+  --color-ivory-light: #FDFBF7;
+  --color-ivory-warm: #F4EFE6;
+  --color-sand: #EAE5DC;
+  --color-beige: #DFD7C7;
+  --color-charcoal-deep: #1A1815;
+  --color-charcoal-soft: #2B2824;
+  --color-charcoal-muted: #3D3934;
+  --color-taupe: #7D756C;
+  --color-taupe-light: #A39B91;
+  --color-warm-border: #E8E2D9;
+  --color-bronze-muted: #8E735B;
+  --color-bronze-soft: #A68B74;
+  --color-champagne-subtle: #D8C7B0;
+  --color-champagne-glow: #F2E8DC;
+
+  /* GYMCORE Luxury Brand Palette */
+  --color-onyx: #000000;
+  --color-near-black: #070706;
+  --color-dark-charcoal: #2D2D2D;
+  --color-charcoal-grey: #292C31;
+  --color-dark-espresso: #2D1F11;
+
+  --color-deep-bronze: #89612B;
+  --color-bronze-aura: #A67C52;
+  --color-antique-gold: #AC8B56;
+  --color-gilded-champagne: #D9C5A0;
+  --color-champagne-gold: #CDAD69;
+  --color-soft-gold: #F4E185;
+  --color-champagne-sparkle: #F5DFD0;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -176,5 +210,90 @@
   #nextjs-dev-indicator,
   [data-nextjs-dev-indicator] {
     display: none !important;
+  }
+}
+
+/* Subtle, Editorial Text Reveal Animations */
+@keyframes editorialRevealUp {
+  0% {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes editorialFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.anim-reveal-1 {
+  opacity: 0;
+  animation: editorialRevealUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.1s forwards;
+}
+
+.anim-reveal-2 {
+  opacity: 0;
+  animation: editorialRevealUp 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.25s forwards;
+}
+
+.anim-reveal-3 {
+  opacity: 0;
+  animation: editorialRevealUp 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.4s forwards;
+}
+
+.anim-reveal-4 {
+  opacity: 0;
+  animation: editorialRevealUp 1s cubic-bezier(0.16, 1, 0.3, 1) 0.55s forwards;
+}
+
+.anim-reveal-5 {
+  opacity: 0;
+  animation: editorialRevealUp 1s cubic-bezier(0.16, 1, 0.3, 1) 0.7s forwards;
+}
+
+.anim-fade-nav {
+  opacity: 0;
+  animation: editorialFadeIn 0.8s ease-out 0.05s forwards;
+}
+
+/* Scroll-triggered reveal system for section headings, descriptions, and features */
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1), transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.scroll-reveal.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.scroll-delay-100 { transition-delay: 100ms; }
+.scroll-delay-200 { transition-delay: 200ms; }
+.scroll-delay-300 { transition-delay: 300ms; }
+.scroll-delay-400 { transition-delay: 400ms; }
+.scroll-delay-500 { transition-delay: 500ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-reveal-1,
+  .anim-reveal-2,
+  .anim-reveal-3,
+  .anim-reveal-4,
+  .anim-reveal-5,
+  .anim-fade-nav,
+  .scroll-reveal {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

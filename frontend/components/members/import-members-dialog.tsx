@@ -445,7 +445,7 @@ Vikram Malhotra,vikram.m@example.com,9712345678,Basic,2026-11-03,"+91 98765 0001
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="mt-4 rounded-xl bg-[#C9A04F] px-4 py-2 text-xs font-bold text-black transition-all hover:bg-[#b68d3e]"
+              className="mt-4 rounded-xl bg-[#1A1815] px-4 py-2 text-xs font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B]"
             >
               Browse Computer
             </button>
@@ -471,7 +471,7 @@ Vikram Malhotra,vikram.m@example.com,9712345678,Basic,2026-11-03,"+91 98765 0001
               <button
                 type="button"
                 onClick={handlePasteSubmit}
-                className="rounded-xl bg-[#C9A04F] px-4 py-2 text-xs font-bold text-black hover:bg-[#b68d3e]"
+                className="rounded-xl bg-[#1A1815] px-4 py-2 text-xs font-bold text-[#FAF8F5] hover:bg-[#8E735B]"
               >
                 Parse Pasted Content
               </button>
@@ -579,7 +579,7 @@ Vikram Malhotra,vikram.m@example.com,9712345678,Basic,2026-11-03,"+91 98765 0001
             onClick={handleExecuteImport}
             className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-bold transition-all ${
               validCount > 0 && !isProcessing
-                ? "bg-[#C9A04F] text-black hover:bg-[#b68d3e] shadow-lg shadow-[#C9A04F]/10 cursor-pointer"
+                ? "bg-[#1A1815] text-[#FAF8F5] hover:bg-[#8E735B] shadow-lg shadow-black/10 cursor-pointer"
                 : "bg-muted text-muted-foreground cursor-not-allowed opacity-50"
             }`}
           >

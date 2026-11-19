@@ -20,7 +20,7 @@ import { useSessionStore } from "@/lib/use-session-store";
 import { useMounted } from "@/lib/use-mounted";
 
 const navigation = [
-  { name: "Overview", icon: LayoutDashboard, href: "/", frontDeskAllowed: true },
+  { name: "Overview", icon: LayoutDashboard, href: "/dashboard", frontDeskAllowed: true },
   { name: "Members", icon: Users, href: "/members", frontDeskAllowed: true },
   { name: "Memberships", icon: CreditCard, href: "/memberships", frontDeskAllowed: true },
   { name: "Payments", icon: Wallet, href: "/payments", frontDeskAllowed: true },

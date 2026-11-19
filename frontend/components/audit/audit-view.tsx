@@ -210,7 +210,7 @@ export function AuditView() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={() => setActiveSession(DEMO_ACCOUNTS["owner@gymcore.com"])}
-                className="rounded-xl bg-[#C9A04F] px-4 py-2 text-xs font-bold text-black hover:bg-[#b68d3e] transition"
+                className="rounded-xl bg-[#1A1815] px-4 py-2 text-xs font-bold text-[#FAF8F5] hover:bg-[#8E735B] transition"
               >
                 Switch to Owner (Vikram)
               </button>

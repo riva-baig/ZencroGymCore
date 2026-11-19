@@ -396,7 +396,7 @@ export function AttendanceView() {
           <div className="flex items-center gap-3">
             <button
               onClick={openQrScanner}
-              className="flex items-center gap-2 rounded-xl bg-[#C9A04F] px-4 py-2.5 text-xs font-bold text-black transition-all hover:bg-[#b68d3e] shadow-lg shadow-[#C9A04F]/10"
+              className="flex items-center gap-2 rounded-xl bg-[#1A1815] px-4 py-2.5 text-xs font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B] shadow-lg shadow-black/10"
             >
               <QrCode size={16} />
               <span>Open QR Scanner</span>
@@ -580,7 +580,7 @@ export function AttendanceView() {
                                 ) : m.status === "Active" ? (
                                   <button
                                     onClick={() => executeCheckIn(m.id)}
-                                    className="rounded-lg bg-[#C9A04F] px-3 py-1 text-xs font-bold text-black transition-all hover:bg-[#b68d3e]"
+                                    className="rounded-lg bg-[#1A1815] px-3 py-1 text-xs font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B]"
                                   >
                                     Check In
                                   </button>
@@ -1051,7 +1051,7 @@ export function AttendanceView() {
                       }
                       executeCheckIn(manualQrInput.trim(), { fromScanner: true });
                     }}
-                    className="rounded-xl bg-[#C9A04F] px-4 py-2.5 text-xs font-bold text-black hover:bg-[#b68d3e]"
+                    className="rounded-xl bg-[#1A1815] px-4 py-2.5 text-xs font-bold text-[#FAF8F5] hover:bg-[#8E735B]"
                   >
                     Check In
                   </button>

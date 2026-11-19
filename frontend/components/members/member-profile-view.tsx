@@ -238,7 +238,7 @@ export function MemberProfileView({ memberId }: Props) {
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/members"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#C9A04F] px-4 py-2.5 text-sm font-semibold text-black hover:bg-[#b68d3e] transition"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#1A1815] px-4 py-2.5 text-sm font-semibold text-[#FAF8F5] hover:bg-[#8E735B] transition"
           >
             <ArrowLeft size={16} />
             <span>Return to Members List</span>
@@ -321,7 +321,7 @@ export function MemberProfileView({ memberId }: Props) {
 
           <button
             onClick={() => setIsRenewOpen(true)}
-            className="flex items-center gap-2 rounded-xl bg-[#C9A04F] px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-black transition hover:bg-[#b68d3e] touch-manipulation min-h-[40px]"
+            className="flex items-center gap-2 rounded-xl bg-[#1A1815] px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-[#FAF8F5] transition hover:bg-[#8E735B] touch-manipulation min-h-[40px]"
           >
             <RefreshCw size={15} />
             <span>Renew Membership</span>
@@ -637,7 +637,7 @@ export function MemberProfileView({ memberId }: Props) {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#C9A04F] px-4 py-2 text-sm font-semibold text-black hover:bg-[#b68d3e]"
+                  className="rounded-lg bg-[#1A1815] px-4 py-2 text-sm font-semibold text-[#FAF8F5] hover:bg-[#8E735B]"
                 >
                   Save Changes
                 </button>
@@ -700,7 +700,7 @@ export function MemberProfileView({ memberId }: Props) {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#C9A04F] px-4 py-2 text-sm font-semibold text-black hover:bg-[#b68d3e]"
+                  className="rounded-lg bg-[#1A1815] px-4 py-2 text-sm font-semibold text-[#FAF8F5] hover:bg-[#8E735B]"
                 >
                   Confirm Renewal
                 </button>

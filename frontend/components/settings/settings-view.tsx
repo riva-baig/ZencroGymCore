@@ -106,7 +106,7 @@ export function SettingsView() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={() => setActiveSession(DEMO_ACCOUNTS["owner@gymcore.com"])}
-                className="rounded-xl bg-[#C9A04F] px-4 py-2 text-xs font-bold text-black hover:bg-[#b68d3e] transition"
+                className="rounded-xl bg-[#1A1815] px-4 py-2 text-xs font-bold text-[#FAF8F5] hover:bg-[#8E735B] transition"
               >
                 Switch to Owner (Vikram)
               </button>
@@ -171,7 +171,7 @@ export function SettingsView() {
             </button>
             <button
               onClick={handleSave}
-              className="flex items-center gap-1.5 rounded-xl bg-[#C9A04F] px-5 py-2.5 text-xs font-bold text-black transition-all hover:bg-[#b68d3e] shadow-lg shadow-[#C9A04F]/10"
+              className="flex items-center gap-1.5 rounded-xl bg-[#1A1815] px-5 py-2.5 text-xs font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B] shadow-lg shadow-black/10"
             >
               <Save size={14} />
               <span>Save Changes</span>
@@ -713,7 +713,7 @@ export function SettingsView() {
               </button>
               <button
                 type="submit"
-                className="flex items-center gap-1.5 rounded-xl bg-[#C9A04F] px-5 py-2.5 text-xs font-bold text-black transition-all hover:bg-[#b68d3e]"
+                className="flex items-center gap-1.5 rounded-xl bg-[#1A1815] px-5 py-2.5 text-xs font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B]"
               >
                 <Save size={14} />
                 <span>Save Settings</span>
@@ -744,7 +744,7 @@ export function SettingsView() {
               </button>
               <button
                 onClick={handleReset}
-                className="rounded-xl bg-[#C9A04F] px-4 py-2 text-sm font-bold text-black hover:bg-[#b68d3e] transition-colors"
+                className="rounded-xl bg-[#1A1815] px-4 py-2 text-sm font-bold text-[#FAF8F5] hover:bg-[#8E735B] transition-colors"
               >
                 Confirm Reset
               </button>

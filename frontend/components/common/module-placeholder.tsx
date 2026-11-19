@@ -36,7 +36,7 @@ export function ModulePlaceholder({ title, description, phase }: Props) {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#C9A04F] px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-[#b68d3e] shadow-sm"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#1A1815] px-4 py-2.5 text-sm font-semibold text-[#FAF8F5] transition hover:bg-[#8E735B] shadow-sm"
             >
               <ArrowLeft size={16} />
               <span>Back to Dashboard</span>

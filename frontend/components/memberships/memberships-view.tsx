@@ -294,7 +294,7 @@ export function MembershipsView() {
 
           <button
             onClick={openCreateModal}
-            className="flex items-center gap-2 rounded-lg bg-[#C9A04F] px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-[#b68d3e] shadow-sm"
+            className="flex items-center gap-2 rounded-lg bg-[#1A1815] px-4 py-2.5 text-sm font-semibold text-[#FAF8F5] transition hover:bg-[#8E735B] shadow-sm"
           >
             <Plus size={18} />
             <span>Create New Plan</span>
@@ -471,7 +471,7 @@ export function MembershipsView() {
                 <div className="mt-8 pt-5 border-t border-border space-y-2">
                   <button
                     onClick={() => openAssignModal(plan)}
-                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#C9A04F] px-4 py-2.5 text-xs font-semibold text-black transition hover:bg-[#b68d3e]"
+                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#1A1815] px-4 py-2.5 text-xs font-semibold text-[#FAF8F5] transition hover:bg-[#8E735B]"
                   >
                     <UserPlus size={15} />
                     <span>Assign Plan to Member</span>
@@ -636,7 +636,7 @@ export function MembershipsView() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#C9A04F] px-4 py-2 text-sm font-semibold text-black hover:bg-[#b68d3e]"
+                  className="rounded-lg bg-[#1A1815] px-4 py-2 text-sm font-semibold text-[#FAF8F5] hover:bg-[#8E735B]"
                 >
                   Confirm Assignment
                 </button>
@@ -793,7 +793,7 @@ export function MembershipsView() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#C9A04F] px-5 py-2 text-sm font-semibold text-black hover:bg-[#b68d3e]"
+                  className="rounded-lg bg-[#1A1815] px-5 py-2 text-sm font-semibold text-[#FAF8F5] hover:bg-[#8E735B]"
                 >
                   {planToEdit ? "Save Changes" : "Create Plan"}
                 </button>

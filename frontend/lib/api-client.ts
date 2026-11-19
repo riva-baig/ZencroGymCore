@@ -93,22 +93,45 @@ export const DEMO_ACCOUNTS: Record<string, UserSession & { password: string; tit
   },
 };
 
+function safeGetStorage(key: string): string | null {
+  try {
+    if (typeof window === "undefined") return null;
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key: string, value: string): void {
+  try {
+    if (typeof window === "undefined") return;
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+function safeRemoveStorage(key: string): void {
+  try {
+    if (typeof window === "undefined") return;
+    localStorage.removeItem(key);
+  } catch {}
+}
+
 export function isDemoModeEnabled(): boolean {
   if (typeof window === "undefined") {
     return process.env.NEXT_PUBLIC_ENABLE_DEMO === "true";
   }
   return (
     process.env.NEXT_PUBLIC_ENABLE_DEMO === "true" ||
-    localStorage.getItem(DEMO_MODE_STORAGE_KEY) === "true"
+    safeGetStorage(DEMO_MODE_STORAGE_KEY) === "true"
   );
 }
 
 export function setDemoModeEnabled(enabled: boolean): void {
   if (typeof window === "undefined") return;
   if (enabled) {
-    localStorage.setItem(DEMO_MODE_STORAGE_KEY, "true");
+    safeSetStorage(DEMO_MODE_STORAGE_KEY, "true");
   } else {
-    localStorage.removeItem(DEMO_MODE_STORAGE_KEY);
+    safeRemoveStorage(DEMO_MODE_STORAGE_KEY);
   }
 }
 
@@ -120,7 +143,7 @@ export function getActiveSession(): UserSession | null {
     return null;
   }
   try {
-    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    const raw = safeGetStorage(SESSION_STORAGE_KEY);
     if (!raw) {
       cachedSession = null;
       cachedRaw = null;
@@ -145,17 +168,21 @@ export function setActiveSession(session: UserSession | null): void {
   }
   cachedRaw = JSON.stringify(session);
   cachedSession = session;
-  localStorage.setItem(SESSION_STORAGE_KEY, cachedRaw);
-  window.dispatchEvent(new Event("gymcore_session_change"));
+  safeSetStorage(SESSION_STORAGE_KEY, cachedRaw);
+  try {
+    window.dispatchEvent(new Event("gymcore_session_change"));
+  } catch {}
 }
 
 export function clearActiveSession(): void {
   if (typeof window === "undefined") return;
   cachedRaw = null;
   cachedSession = null;
-  localStorage.removeItem(SESSION_STORAGE_KEY);
+  safeRemoveStorage(SESSION_STORAGE_KEY);
   clearStoredAuthTokens();
-  window.dispatchEvent(new Event("gymcore_session_change"));
+  try {
+    window.dispatchEvent(new Event("gymcore_session_change"));
+  } catch {}
 }
 
 export function subscribeSession(callback: () => void): () => void {
@@ -168,21 +195,21 @@ export function subscribeSession(callback: () => void): () => void {
 
 export function getStoredAuthToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_STORAGE_KEY);
+  return safeGetStorage(TOKEN_STORAGE_KEY);
 }
 
 export function setStoredAuthToken(accessToken: string, refreshToken?: string): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+  safeSetStorage(TOKEN_STORAGE_KEY, accessToken);
   if (refreshToken) {
-    localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
+    safeSetStorage(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
   }
 }
 
 export function clearStoredAuthTokens(): void {
   if (typeof window === "undefined") return;
-  localStorage.removeItem(TOKEN_STORAGE_KEY);
-  localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+  safeRemoveStorage(TOKEN_STORAGE_KEY);
+  safeRemoveStorage(REFRESH_TOKEN_STORAGE_KEY);
 }
 
 export interface ApiResponse<T> {

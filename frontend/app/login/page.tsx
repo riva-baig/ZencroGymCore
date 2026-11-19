@@ -1,25 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
+import Image from "next/image";
+import Link from "next/link";
 import {
-  Dumbbell,
   Eye,
   EyeOff,
   Lock,
   Mail,
-  Sun,
-  Moon,
   AlertCircle,
   HelpCircle,
   X,
   UserCog,
   UserCheck,
   Building,
-  Server,
   User,
   Phone,
+  ArrowLeft,
+  ShieldCheck,
+  CheckCircle2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,6 @@ import {
   setDemoModeEnabled,
   normalizeRole,
   api,
-  API_CONFIG,
   type UserRole,
   type UserSession,
 } from "@/lib/api-client";
@@ -42,7 +41,6 @@ import { logAuditAction } from "@/lib/mock-data";
 export default function LoginPage() {
   const router = useRouter();
   const mounted = useMounted();
-  const { resolvedTheme, setTheme } = useTheme();
 
   // Mode states
   const [isRegisterMode, setIsRegisterMode] = useState(false);
@@ -67,23 +65,40 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [isForgotOpen, setIsForgotOpen] = useState(false);
-  const [demoModeToggled, setDemoModeToggled] = useState<boolean | null>(null);
-  const isDemoMode = demoModeToggled !== null ? demoModeToggled : (mounted && isDemoModeEnabled());
+  const [isDemoMode, setIsDemoMode] = useState(false);
 
-  const isDark = resolvedTheme === "dark";
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("mode") === "register") {
+        setIsRegisterMode(true);
+      }
+      const demoActive = isDemoModeEnabled();
+      setIsDemoMode(demoActive);
+      if (demoActive) {
+        setEmail("owner@gymcore.com");
+        setPassword("owner123");
+        setSelectedRole("Owner");
+      }
+    }
+  }, []);
 
   const handleToggleDemoMode = () => {
-    const next = !isDemoMode;
-    setDemoModeToggled(next);
-    setDemoModeEnabled(next);
+    setIsDemoMode((prev) => {
+      const next = !prev;
+      setDemoModeEnabled(next);
+      if (next) {
+        setIsRegisterMode(false);
+        setSelectedRole("Owner");
+        setEmail("owner@gymcore.com");
+        setPassword("owner123");
+      } else {
+        setEmail("");
+        setPassword("");
+      }
+      return next;
+    });
     setErrorMsg("");
-    if (next) {
-      setIsRegisterMode(false);
-      handleSelectDemoRole(selectedRole);
-    } else {
-      setEmail("");
-      setPassword("");
-    }
   };
 
   const handleSelectDemoRole = (role: UserRole) => {
@@ -116,7 +131,38 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      // 1. Primary: Authenticate against FastAPI backend endpoint (/api/v1/auth/login)
+      // 1. In Demo Mode, fast-track demo account login to avoid 15s timeout if FastAPI backend is not running locally
+      if (isDemoMode) {
+        const matchedDemo = DEMO_ACCOUNTS[trimmedEmail];
+        if (matchedDemo && matchedDemo.password === trimmedPassword) {
+          const sessionUser: UserSession = {
+            id: matchedDemo.id,
+            name: matchedDemo.name,
+            email: matchedDemo.email,
+            role: matchedDemo.role,
+            title: matchedDemo.title,
+          };
+
+          setActiveSession(sessionUser);
+          setStoredAuthToken(`gymcore_${sessionUser.role.toLowerCase().replace(/\s+/g, "_")}_jwt_active`, "gymcore_refresh_token_active");
+
+          logAuditAction({
+            action: "SETTINGS_UPDATE",
+            actionLabel: `${sessionUser.role} Signed In (Demo)`,
+            entityType: "System",
+            entityId: sessionUser.id,
+            entityName: sessionUser.name,
+            performedBy: sessionUser.name,
+            description: `${sessionUser.name} (${sessionUser.role}) signed into GYMCORE in Demo mode.`,
+            severity: "info",
+          });
+
+          router.push("/dashboard");
+          return;
+        }
+      }
+
+      // 2. Real Backend Authentication (FastAPI /api/v1/auth/login)
       const res = await api.auth.login({
         email: trimmedEmail,
         password: trimmedPassword,
@@ -144,15 +190,15 @@ export default function LoginPage() {
           entityId: sessionUser.id,
           entityName: sessionUser.name,
           performedBy: sessionUser.name,
-          description: `${sessionUser.name} (${sessionUser.role}) signed into GYMCORE operations console via FastAPI backend.`,
+          description: `${sessionUser.name} (${sessionUser.role}) signed into GYMCORE operations console.`,
           severity: "info",
         });
 
-        router.push("/");
+        router.push("/dashboard");
         return;
       }
 
-      // 2. Demo fallback: only if demo mode is explicitly enabled
+      // 3. Fallback demo verification if enabled in localStorage
       if (isDemoMode || isDemoModeEnabled()) {
         const matchedDemo = DEMO_ACCOUNTS[trimmedEmail];
         if (matchedDemo && matchedDemo.password === trimmedPassword) {
@@ -178,14 +224,14 @@ export default function LoginPage() {
             severity: "info",
           });
 
-          router.push("/");
+          router.push("/dashboard");
           return;
         }
       }
 
       setErrorMsg(res.error || "Authentication failed. Invalid email or password.");
     } catch (err: unknown) {
-      setErrorMsg((err as Error)?.message || "Network error while connecting to FastAPI backend.");
+      setErrorMsg((err as Error)?.message || "Network error while connecting to server.");
     } finally {
       setIsLoading(false);
     }
@@ -270,466 +316,517 @@ export default function LoginPage() {
           entityId: sessionUser.id,
           entityName: sessionUser.name,
           performedBy: sessionUser.name,
-          description: `${sessionUser.name} registered new gym "${trimmedGymName}" and signed into GYMCORE as Owner.`,
+          description: `${sessionUser.name} registered new gym "${trimmedGymName}" and signed into GYMCORE.`,
           severity: "info",
         });
 
-        router.push("/");
+        router.push("/dashboard");
         return;
       }
 
       setErrorMsg(res.error || "Registration failed. Please check your details and try again.");
     } catch (err: unknown) {
-      setErrorMsg((err as Error)?.message || "Network error while connecting to FastAPI backend.");
+      setErrorMsg((err as Error)?.message || "Network error while connecting to server.");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
-      {/* Theme Toggle */}
-      <button
-        type="button"
-        onClick={() => setTheme(isDark ? "light" : "dark")}
-        className="absolute right-6 top-6 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted"
-        aria-label="Toggle theme"
-      >
-        {mounted && (isDark ? <Sun size={19} /> : <Moon size={19} />)}
-      </button>
-
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="mb-6 flex flex-col items-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#C9A04F] text-black shadow-[0_0_20px_rgba(201,160,79,0.3)]">
-            <Dumbbell size={30} />
+    <div className="min-h-screen bg-[#FAF8F5] text-[#1A1815] flex flex-col selection:bg-[#EAE5DC] selection:text-[#1A1815]">
+      
+      {/* TOP BAR: Zencro Digital | GYMCORE & Return to Homepage */}
+      <header className="w-full border-b border-[#E8E2D9] bg-white/70 backdrop-blur-md px-6 sm:px-10 py-4 flex items-center justify-between z-20">
+        <Link href="/" className="flex items-center gap-3 group">
+          <div className="relative h-8 w-8 rounded-full overflow-hidden border border-[#E8E2D9] shadow-xs">
+            <Image
+              src="/images/zencro-logo.jpg"
+              alt="Zencro Digital"
+              width={32}
+              height={32}
+              className="object-cover h-full w-full"
+            />
           </div>
-
-          <h1 className="text-3xl font-bold tracking-widest text-foreground">
-            GYMCORE
-          </h1>
-
-          <p className="mt-1 text-xs font-semibold tracking-wider text-[#C9A04F]">
-            STRONGER BUSINESS • HEALTHIER COMMUNITY
-          </p>
-        </div>
-
-        {/* Card */}
-        <div className="relative rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md p-6 sm:p-8 shadow-2xl overflow-hidden">
-          {/* Subtle top gold accent bar */}
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#C9A04F] to-transparent" />
-
-          <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-bold tracking-tight text-foreground">
-              {isRegisterMode && !isDemoMode ? "Register Your Gym" : "Welcome back"}
-            </h2>
-            <button
-              type="button"
-              onClick={handleToggleDemoMode}
-              className={`text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-md border transition-all ${isDemoMode
-                  ? "border-[#C9A04F] bg-[#C9A04F]/20 text-[#C9A04F]"
-                  : "border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground"
-                }`}
-            >
-              {isDemoMode ? "Demo Mode ON" : "Demo Mode OFF"}
-            </button>
-          </div>
-
-          <p className="mt-1 text-xs text-muted-foreground">
-            {isDemoMode
-              ? "Demo mode is active for client-side evaluation without a running backend."
-              : isRegisterMode
-                ? "Create a new gym facility and owner account with instant access."
-                : "Sign in using your registered FastAPI backend credentials."}
-          </p>
-
-          {/* Role Switcher Presets when Demo Mode is Active */}
-          {isDemoMode && (
-            <div className="mt-5">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-2">
-                Select Demo Persona
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(["Owner", "Manager", "Front Desk"] as UserRole[]).map((role) => {
-                  const isSelected = selectedRole === role;
-                  return (
-                    <button
-                      key={role}
-                      type="button"
-                      onClick={() => handleSelectDemoRole(role)}
-                      className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${isSelected
-                          ? "border-[#C9A04F] bg-[#C9A04F]/15 text-[#C9A04F] shadow-[0_0_12px_rgba(201,160,79,0.2)]"
-                          : "border-border/70 bg-muted/30 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                        }`}
-                    >
-                      {role === "Owner" && <Building size={16} className="mb-1" />}
-                      {role === "Manager" && <UserCog size={16} className="mb-1" />}
-                      {role === "Front Desk" && <UserCheck size={16} className="mb-1" />}
-                      <span>{role}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Role Permissions Preview */}
-              <div className="mt-2.5 rounded-lg bg-muted/40 p-2 text-[11px] text-muted-foreground border border-border/50">
-                {selectedRole === "Owner" && (
-                  <span>👑 <strong>Owner:</strong> Full administrative access across all modules, settings, staff, and financial reports.</span>
-                )}
-                {selectedRole === "Manager" && (
-                  <span>💼 <strong>Manager:</strong> Operational control over members, attendance, plans, and payments. Restricted from staff deletion & gym ownership settings.</span>
-                )}
-                {selectedRole === "Front Desk" && (
-                  <span>📋 <strong>Front Desk:</strong> Daily operations: member registration, membership assignment, payment collection, receipts, and attendance.</span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {errorMsg && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
-              <AlertCircle size={15} className="shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {/* Registration Form */}
-          {isRegisterMode && !isDemoMode ? (
-            <form noValidate onSubmit={handleRegister} className="mt-5 space-y-3.5">
-              {/* Owner Full Name */}
-              <div className="space-y-1">
-                <label htmlFor="reg-name" className="text-xs font-semibold text-foreground">
-                  Owner Full Name <span className="text-red-400">*</span>
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={17} />
-                  <Input
-                    id="reg-name"
-                    type="text"
-                    value={regFullName}
-                    onChange={(e) => {
-                      setRegFullName(e.target.value);
-                      if (errorMsg) setErrorMsg("");
-                    }}
-                    placeholder="e.g. Vikram Malhotra"
-                    className="pl-10 rounded-xl border-border/80 bg-muted/40 focus:border-[#C9A04F]"
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Gym Name */}
-              <div className="space-y-1">
-                <label htmlFor="reg-gym" className="text-xs font-semibold text-foreground">
-                  Gym / Facility Name <span className="text-red-400">*</span>
-                </label>
-                <div className="relative">
-                  <Building className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={17} />
-                  <Input
-                    id="reg-gym"
-                    type="text"
-                    value={regGymName}
-                    onChange={(e) => {
-                      setRegGymName(e.target.value);
-                      if (errorMsg) setErrorMsg("");
-                    }}
-                    placeholder="e.g. Iron Forge Fitness"
-                    className="pl-10 rounded-xl border-border/80 bg-muted/40 focus:border-[#C9A04F]"
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Email */}
-              <div className="space-y-1">
-                <label htmlFor="reg-email" className="text-xs font-semibold text-foreground">
-                  Email Address <span className="text-red-400">*</span>
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={17} />
-                  <Input
-                    id="reg-email"
-                    type="email"
-                    value={regEmail}
-                    onChange={(e) => {
-                      setRegEmail(e.target.value);
-                      if (errorMsg) setErrorMsg("");
-                    }}
-                    placeholder="e.g. owner@ironforge.com"
-                    className="pl-10 rounded-xl border-border/80 bg-muted/40 focus:border-[#C9A04F]"
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Phone (Optional) */}
-              <div className="space-y-1">
-                <label htmlFor="reg-phone" className="text-xs font-semibold text-foreground">
-                  Contact Phone <span className="text-xs text-muted-foreground font-normal">(Optional)</span>
-                </label>
-                <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={17} />
-                  <Input
-                    id="reg-phone"
-                    type="tel"
-                    value={regPhone}
-                    onChange={(e) => {
-                      setRegPhone(e.target.value);
-                      if (errorMsg) setErrorMsg("");
-                    }}
-                    placeholder="e.g. +91 98765 43210"
-                    className="pl-10 rounded-xl border-border/80 bg-muted/40 focus:border-[#C9A04F]"
-                  />
-                </div>
-              </div>
-
-              {/* Password */}
-              <div className="space-y-1">
-                <label htmlFor="reg-password" className="text-xs font-semibold text-foreground">
-                  Password <span className="text-red-400">*</span> <span className="text-[10px] text-muted-foreground font-normal">(min. 8 characters)</span>
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={17} />
-                  <Input
-                    id="reg-password"
-                    type={showRegPassword ? "text" : "password"}
-                    value={regPassword}
-                    onChange={(e) => {
-                      setRegPassword(e.target.value);
-                      if (errorMsg) setErrorMsg("");
-                    }}
-                    placeholder="Create a secure password"
-                    className="pl-10 pr-10 rounded-xl border-border/80 bg-muted/40 focus:border-[#C9A04F]"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowRegPassword(!showRegPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    aria-label={showRegPassword ? "Hide password" : "Show password"}
-                  >
-                    {showRegPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Confirm Password */}
-              <div className="space-y-1">
-                <label htmlFor="reg-confirm-password" className="text-xs font-semibold text-foreground">
-                  Confirm Password <span className="text-red-400">*</span>
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={17} />
-                  <Input
-                    id="reg-confirm-password"
-                    type={showRegConfirmPassword ? "text" : "password"}
-                    value={regConfirmPassword}
-                    onChange={(e) => {
-                      setRegConfirmPassword(e.target.value);
-                      if (errorMsg) setErrorMsg("");
-                    }}
-                    placeholder="Re-enter your password"
-                    className="pl-10 pr-10 rounded-xl border-border/80 bg-muted/40 focus:border-[#C9A04F]"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    aria-label={showRegConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-                  >
-                    {showRegConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Register Button */}
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className="w-full mt-4 rounded-xl bg-[#C9A04F] font-bold text-black hover:bg-[#b68d3e] shadow-[0_0_20px_rgba(201,160,79,0.25)] h-11"
-              >
-                {isLoading ? "Creating Gym Account..." : "Create Gym Account"}
-              </Button>
-
-              {/* Toggle Back to Sign In */}
-              <div className="mt-4 pt-3 text-center border-t border-border/50">
-                <p className="text-xs text-muted-foreground">
-                  Already have an account?{" "}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsRegisterMode(false);
-                      setErrorMsg("");
-                    }}
-                    className="font-semibold text-[#C9A04F] hover:underline cursor-pointer"
-                  >
-                    Sign In
-                  </button>
-                </p>
-              </div>
-            </form>
-          ) : (
-            /* Login Form */
-            <form noValidate onSubmit={handleLogin} className="mt-5 space-y-4">
-              {/* Email */}
-              <div className="space-y-1.5">
-                <label htmlFor="login-email" className="text-xs font-semibold text-foreground">
-                  Email address
-                </label>
-
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={17} />
-
-                  <Input
-                    id="login-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (errorMsg) setErrorMsg("");
-                    }}
-                    placeholder="name@gymcore.com"
-                    className="pl-10 rounded-xl border-border/80 bg-muted/40 focus:border-[#C9A04F]"
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Password */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="login-password" className="text-xs font-semibold text-foreground">
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setIsForgotOpen(true)}
-                    className="text-[11px] text-[#C9A04F] hover:underline cursor-pointer bg-transparent border-none p-0"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={17} />
-
-                  <Input
-                    id="login-password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (errorMsg) setErrorMsg("");
-                    }}
-                    placeholder="Enter your password"
-                    className="pl-10 pr-10 rounded-xl border-border/80 bg-muted/40 focus:border-[#C9A04F]"
-                    required
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Sign In */}
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className="w-full mt-2 rounded-xl bg-[#C9A04F] font-bold text-black hover:bg-[#b68d3e] shadow-[0_0_20px_rgba(201,160,79,0.25)] h-11"
-              >
-                {isLoading ? "Signing in..." : "Sign In to GYMCORE"}
-              </Button>
-
-              {/* Create Account Link (Only in Demo Mode OFF) */}
-              {!isDemoMode && (
-                <div className="mt-4 pt-3 text-center border-t border-border/50">
-                  <p className="text-xs text-muted-foreground">
-                    Don&apos;t have an account?{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsRegisterMode(true);
-                        setErrorMsg("");
-                      }}
-                      className="font-semibold text-[#C9A04F] hover:underline cursor-pointer"
-                    >
-                      Create Gym Account
-                    </button>
-                  </p>
-                </div>
-              )}
-            </form>
-          )}
-
-          {/* Backend Info Notice */}
-          <div className="mt-5 rounded-xl border border-border/60 bg-muted/30 p-3 text-[11px] text-muted-foreground leading-relaxed flex items-start gap-2">
-            <Server size={14} className="shrink-0 text-[#C9A04F] mt-0.5" />
-            <span>
-              Connected to FastAPI backend at <code>{API_CONFIG.baseUrl}</code>. JWT authentication, tenant isolation & RBAC are enforced on every request.
+          <div className="flex items-baseline gap-2">
+            <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#8E735B]">
+              Zencro Digital
+            </span>
+            <span className="text-sm font-semibold tracking-widest uppercase text-[#1A1815]">
+              Gymcore
             </span>
           </div>
+        </Link>
+
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.14em] text-[#7D756C] hover:text-[#1A1815] transition-colors px-3 py-1.5 rounded-full border border-[#E8E2D9] hover:border-[#1A1815] bg-[#FAF8F5]"
+        >
+          <ArrowLeft size={13} className="stroke-[1.5]" />
+          <span>Homepage</span>
+        </Link>
+      </header>
+
+      {/* SPLIT-SCREEN MAIN AREA */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-65px)]">
+        
+        {/* LEFT COLUMN: CINEMATIC VISUAL & EDITORIAL BRANDING */}
+        <div className="hidden lg:flex lg:col-span-5 relative flex-col justify-between p-14 overflow-hidden border-r border-[#E8E2D9] bg-[#FAF8F5]">
+          {/* Background image with soft warm ambient vignette */}
+          <div className="absolute inset-0 z-0">
+            <Image
+              src="/images/hero-gym.jpg"
+              alt="Gym Atmosphere"
+              fill
+              priority
+              className="object-cover object-center scale-100"
+            />
+            {/* Soft, warm photographic overlay */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/30" />
+          </div>
+
+          {/* Top tag */}
+          <div className="relative z-10">
+            <span className="text-[11px] uppercase tracking-[0.25em] font-medium text-[#F4EFE6]/80">
+              Operator Portal
+            </span>
+          </div>
+
+          {/* Center editorial copy */}
+          <div className="relative z-10 space-y-4 max-w-sm">
+            <h1 className="text-4xl lg:text-5xl font-normal font-serif text-[#F4EFE6] leading-tight">
+              Welcome to <br />
+              <span className="italic font-normal">Gymcore.</span>
+            </h1>
+
+            <p className="text-sm text-[#F4EFE6]/85 font-light leading-relaxed">
+              Your gym operations, organised. Your business, under control.
+            </p>
+
+            <div className="pt-6 space-y-3 text-xs text-[#F4EFE6]/75 font-light">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck size={14} className="text-[#F4EFE6]" />
+                <span>Isolated Multi-Tenant Security</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 size={14} className="text-[#F4EFE6]" />
+                <span>Fast Front-Desk QR Processing</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom copyright */}
+          <div className="relative z-10 text-[11px] text-[#F4EFE6]/50 tracking-wide font-light">
+            © 2026 Zencro Digital. All Rights Reserved.
+          </div>
         </div>
 
-        <p className="text-center text-[#9B968C] text-xs mt-6">
-          GymCore &copy; 2026 • Stronger Business. Healthier Community.
-        </p>
+        {/* RIGHT COLUMN: REFINED WARM IVORY LOGIN CARD */}
+        <div className="lg:col-span-7 flex items-center justify-center p-6 sm:p-10 lg:p-16 bg-[#FAF8F5]">
+          <div className="w-full max-w-md space-y-6">
+            
+            <div className="rounded-2xl border border-[#E8E2D9] bg-white p-7 sm:p-9 shadow-[0_10px_35px_-10px_rgba(26,24,21,0.04)] space-y-6">
+              
+              {/* Header */}
+              <div className="flex items-start justify-between gap-4 border-b border-[#F4EFE6] pb-5">
+                <div>
+                  <h2 className="text-2xl font-normal font-serif text-[#1A1815]">
+                    {isRegisterMode && !isDemoMode ? "Register Facility" : "Sign In"}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#7D756C] font-light">
+                    {isDemoMode
+                      ? "Interactive demo mode enabled for instant evaluation."
+                      : isRegisterMode
+                      ? "Create your gym workspace with instant owner access."
+                      : "Enter your registered credentials to access your console."}
+                  </p>
+                </div>
+
+                {/* Subtle Demo Toggle */}
+                <button
+                  type="button"
+                  onClick={handleToggleDemoMode}
+                  className={`shrink-0 text-[10px] uppercase tracking-[0.14em] font-medium px-3 py-1.5 rounded-full border transition-all ${
+                    isDemoMode
+                      ? "border-[#8E735B] bg-[#F4EFE6] text-[#8E735B]"
+                      : "border-[#E8E2D9] bg-[#FAF8F5] text-[#7D756C] hover:text-[#1A1815]"
+                  }`}
+                >
+                  {isDemoMode ? "Demo Mode ON" : "Demo Mode OFF"}
+                </button>
+              </div>
+
+              {/* Demo Role Presets */}
+              {isDemoMode && (
+                <div className="space-y-2">
+                  <label className="text-[11px] uppercase tracking-wider font-medium text-[#8E735B] block">
+                    Select Demo Role
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["Owner", "Manager", "Front Desk"] as UserRole[]).map((role) => {
+                      const isSelected = selectedRole === role;
+                      return (
+                        <button
+                          key={role}
+                          type="button"
+                          onClick={() => handleSelectDemoRole(role)}
+                          className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${
+                            isSelected
+                              ? "border-[#1A1815] bg-[#FAF8F5] text-[#1A1815] font-medium"
+                              : "border-[#E8E2D9] bg-white text-[#7D756C] hover:text-[#1A1815]"
+                          }`}
+                        >
+                          {role === "Owner" && <Building size={15} className="mb-1 text-[#8E735B]" />}
+                          {role === "Manager" && <UserCog size={15} className="mb-1 text-[#8E735B]" />}
+                          {role === "Front Desk" && <UserCheck size={15} className="mb-1 text-[#8E735B]" />}
+                          <span>{role}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Error Banner */}
+              {errorMsg && (
+                <div className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50/60 p-3 text-xs text-red-700">
+                  <AlertCircle size={15} className="shrink-0 text-red-600" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              {/* REGISTRATION FORM */}
+              {isRegisterMode && !isDemoMode ? (
+                <form noValidate onSubmit={handleRegister} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="reg-name" className="text-xs font-medium text-[#1A1815]">
+                      Owner Full Name <span className="text-[#8E735B]">*</span>
+                    </label>
+                    <div className="relative">
+                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A39B91]" size={15} />
+                      <Input
+                        id="reg-name"
+                        type="text"
+                        value={regFullName}
+                        onChange={(e) => {
+                          setRegFullName(e.target.value);
+                          if (errorMsg) setErrorMsg("");
+                        }}
+                        placeholder="e.g. Vikram Malhotra"
+                        className="pl-10 rounded-xl border-[#E8E2D9] bg-[#FAF8F5] text-[#1A1815] placeholder:text-[#A39B91] focus:border-[#1A1815] h-10 text-xs"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="reg-gym" className="text-xs font-medium text-[#1A1815]">
+                      Facility Name <span className="text-[#8E735B]">*</span>
+                    </label>
+                    <div className="relative">
+                      <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A39B91]" size={15} />
+                      <Input
+                        id="reg-gym"
+                        type="text"
+                        value={regGymName}
+                        onChange={(e) => {
+                          setRegGymName(e.target.value);
+                          if (errorMsg) setErrorMsg("");
+                        }}
+                        placeholder="e.g. Iron Forge Athletics"
+                        className="pl-10 rounded-xl border-[#E8E2D9] bg-[#FAF8F5] text-[#1A1815] placeholder:text-[#A39B91] focus:border-[#1A1815] h-10 text-xs"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="reg-email" className="text-xs font-medium text-[#1A1815]">
+                      Email Address <span className="text-[#8E735B]">*</span>
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A39B91]" size={15} />
+                      <Input
+                        id="reg-email"
+                        type="email"
+                        value={regEmail}
+                        onChange={(e) => {
+                          setRegEmail(e.target.value);
+                          if (errorMsg) setErrorMsg("");
+                        }}
+                        placeholder="name@facility.com"
+                        className="pl-10 rounded-xl border-[#E8E2D9] bg-[#FAF8F5] text-[#1A1815] placeholder:text-[#A39B91] focus:border-[#1A1815] h-10 text-xs"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="reg-phone" className="text-xs font-medium text-[#1A1815]">
+                      Contact Phone <span className="text-xs text-[#A39B91] font-light">(Optional)</span>
+                    </label>
+                    <div className="relative">
+                      <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A39B91]" size={15} />
+                      <Input
+                        id="reg-phone"
+                        type="tel"
+                        value={regPhone}
+                        onChange={(e) => {
+                          setRegPhone(e.target.value);
+                          if (errorMsg) setErrorMsg("");
+                        }}
+                        placeholder="+91 98765 43210"
+                        className="pl-10 rounded-xl border-[#E8E2D9] bg-[#FAF8F5] text-[#1A1815] placeholder:text-[#A39B91] focus:border-[#1A1815] h-10 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label htmlFor="reg-password" className="text-xs font-medium text-[#1A1815]">
+                        Password <span className="text-[#8E735B]">*</span>
+                      </label>
+                      <div className="relative">
+                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A39B91]" size={15} />
+                        <Input
+                          id="reg-password"
+                          type={showRegPassword ? "text" : "password"}
+                          value={regPassword}
+                          onChange={(e) => {
+                            setRegPassword(e.target.value);
+                            if (errorMsg) setErrorMsg("");
+                          }}
+                          placeholder="Min. 8 chars"
+                          className="pl-10 pr-9 rounded-xl border-[#E8E2D9] bg-[#FAF8F5] text-[#1A1815] placeholder:text-[#A39B91] focus:border-[#1A1815] h-10 text-xs"
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setShowRegPassword((prev) => !prev);
+                          }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 flex items-center justify-center text-[#A39B91] hover:text-[#1A1815] cursor-pointer z-10 rounded-lg hover:bg-black/5 transition-colors touch-manipulation"
+                          aria-label={showRegPassword ? "Hide password" : "Show password"}
+                        >
+                          {showRegPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label htmlFor="reg-confirm" className="text-xs font-medium text-[#1A1815]">
+                        Confirm <span className="text-[#8E735B]">*</span>
+                      </label>
+                      <div className="relative">
+                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A39B91] pointer-events-none" size={15} />
+                        <Input
+                          id="reg-confirm"
+                          type={showRegConfirmPassword ? "text" : "password"}
+                          value={regConfirmPassword}
+                          onChange={(e) => {
+                            setRegConfirmPassword(e.target.value);
+                            if (errorMsg) setErrorMsg("");
+                          }}
+                          placeholder="Confirm"
+                          className="pl-10 pr-11 rounded-xl border-[#E8E2D9] bg-[#FAF8F5] text-[#1A1815] placeholder:text-[#A39B91] focus:border-[#1A1815] h-10 text-xs"
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setShowRegConfirmPassword((prev) => !prev);
+                          }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 flex items-center justify-center text-[#A39B91] hover:text-[#1A1815] cursor-pointer z-10 rounded-lg hover:bg-black/5 transition-colors touch-manipulation"
+                          aria-label={showRegConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                        >
+                          {showRegConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full mt-2 rounded-full bg-[#1A1815] text-[#FAF8F5] hover:bg-[#8E735B] text-xs uppercase tracking-[0.14em] font-medium h-11 transition-all cursor-pointer"
+                  >
+                    {isLoading ? "Creating Account..." : "Create Gym Account"}
+                  </Button>
+
+                  <div className="pt-3 text-center border-t border-[#F4EFE6]">
+                    <p className="text-xs text-[#7D756C] font-light">
+                      Already registered?{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsRegisterMode(false);
+                          setErrorMsg("");
+                        }}
+                        className="font-medium text-[#1A1815] hover:underline cursor-pointer underline-offset-2 ml-1"
+                      >
+                        Sign In
+                      </button>
+                    </p>
+                  </div>
+                </form>
+              ) : (
+                /* LOGIN FORM */
+                <form noValidate onSubmit={handleLogin} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="login-email" className="text-xs font-medium text-[#1A1815]">
+                      Email address
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A39B91] pointer-events-none" size={15} />
+                      <Input
+                        id="login-email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (errorMsg) setErrorMsg("");
+                        }}
+                        placeholder="name@gymcore.com"
+                        className="pl-10 rounded-xl border-[#E8E2D9] bg-[#FAF8F5] text-[#1A1815] placeholder:text-[#A39B91] focus:border-[#1A1815] h-10 text-xs"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="login-password" className="text-xs font-medium text-[#1A1815]">
+                        Password
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setIsForgotOpen(true)}
+                        className="text-[11px] text-[#8E735B] hover:text-[#1A1815] cursor-pointer bg-transparent border-none p-0"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A39B91] pointer-events-none" size={15} />
+                      <Input
+                        id="login-password"
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          if (errorMsg) setErrorMsg("");
+                        }}
+                        placeholder="Enter password"
+                        className="pl-10 pr-11 rounded-xl border-[#E8E2D9] bg-[#FAF8F5] text-[#1A1815] placeholder:text-[#A39B91] focus:border-[#1A1815] h-10 text-xs"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setShowPassword((prev) => !prev);
+                        }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 flex items-center justify-center text-[#A39B91] hover:text-[#1A1815] cursor-pointer z-10 rounded-lg hover:bg-black/5 transition-colors touch-manipulation"
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full mt-2 rounded-full bg-[#1A1815] text-[#FAF8F5] hover:bg-[#8E735B] text-xs uppercase tracking-[0.14em] font-medium h-11 transition-all cursor-pointer"
+                  >
+                    {isLoading ? "Signing in..." : "Sign In to Gymcore"}
+                  </Button>
+
+                  {!isDemoMode && (
+                    <div className="pt-3 text-center border-t border-[#F4EFE6]">
+                      <p className="text-xs text-[#7D756C] font-light">
+                        Don&apos;t have an account?{" "}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsRegisterMode(true);
+                            setErrorMsg("");
+                          }}
+                          className="font-medium text-[#1A1815] hover:underline cursor-pointer underline-offset-2 ml-1"
+                        >
+                          Register
+                        </button>
+                      </p>
+                    </div>
+                  )}
+                </form>
+              )}
+
+            </div>
+
+            <p className="text-center text-[#A39B91] text-xs font-light">
+              Zencro Digital • Gymcore &copy; 2026 • Stronger Business. Healthier Community.
+            </p>
+
+          </div>
+        </div>
+
       </div>
 
       {/* Forgot Password Modal */}
       {isForgotOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-xs"
+            className="absolute inset-0 bg-black/40 backdrop-blur-xs"
             onClick={() => setIsForgotOpen(false)}
           />
 
-          <div className="relative w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-2 text-foreground font-semibold text-sm">
-                <HelpCircle size={17} className="text-[#C9A04F]" />
+          <div className="relative w-full max-w-sm rounded-2xl border border-[#E8E2D9] bg-white p-6 shadow-xl text-[#1A1815]">
+            <div className="flex items-center justify-between border-b border-[#F4EFE6] pb-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#1A1815]">
+                <HelpCircle size={16} className="text-[#8E735B]" />
                 <span>Password Recovery</span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsForgotOpen(false)}
-                className="text-muted-foreground hover:text-foreground"
+                className="text-[#A39B91] hover:text-[#1A1815]"
                 aria-label="Close modal"
               >
-                <X size={17} />
+                <X size={16} />
               </button>
             </div>
 
-            <div className="py-4 space-y-3 text-xs text-muted-foreground leading-relaxed">
+            <div className="py-4 space-y-3 text-xs text-[#7D756C] leading-relaxed font-light">
               <p>
-                In standalone demo mode, password resets are managed locally. You can sign in using any of the preset demo roles:
+                In demo evaluation mode, sign in using preset credentials:
               </p>
-              <div className="space-y-1.5 font-mono text-[11px] rounded-lg bg-muted p-2.5 border border-border/60">
-                <p>• Owner: <span className="text-[#C9A04F]">owner@gymcore.com</span> / owner123</p>
-                <p>• Manager: <span className="text-[#C9A04F]">manager@gymcore.com</span> / manager123</p>
-                <p>• Front Desk: <span className="text-[#C9A04F]">frontdesk@gymcore.com</span> / frontdesk123</p>
+              <div className="space-y-1 font-mono text-[11px] rounded-xl bg-[#FAF8F5] p-3 border border-[#E8E2D9]">
+                <p>• Owner: <span className="text-[#1A1815]">owner@gymcore.com</span> / owner123</p>
+                <p>• Manager: <span className="text-[#1A1815]">manager@gymcore.com</span> / manager123</p>
+                <p>• Front Desk: <span className="text-[#1A1815]">frontdesk@gymcore.com</span> / frontdesk123</p>
               </div>
-              <p className="text-[11px] text-muted-foreground/80">
-                In production, password reset requests generate a secure time-limited token delivered via SMTP.
+              <p className="text-[11px] text-[#A39B91]">
+                In production, password reset instructions are delivered securely to your verified email address.
               </p>
             </div>
 
             <Button
               type="button"
               onClick={() => setIsForgotOpen(false)}
-              className="w-full rounded-xl bg-[#C9A04F] font-semibold text-black hover:bg-[#b68d3e]"
+              className="w-full rounded-full bg-[#1A1815] text-[#FAF8F5] hover:bg-[#8E735B] text-xs uppercase tracking-wider font-medium"
             >
               Understood
             </Button>
           </div>
         </div>
       )}
-    </main>
+
+    </div>
   );
 }

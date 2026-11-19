@@ -381,7 +381,7 @@ export function PaymentsView() {
                 setFormErrors({});
                 setIsRecordModalOpen(true);
               }}
-              className="flex items-center gap-2 rounded-xl bg-[#C9A04F] px-5 py-3 text-sm font-bold text-black transition-all hover:bg-[#b68d3e] shadow-lg shadow-[#C9A04F]/10"
+              className="flex items-center gap-2 rounded-xl bg-[#1A1815] px-5 py-3 text-sm font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B] shadow-lg shadow-black/10"
             >
               <Plus size={18} />
               <span>Record Direct Payment</span>
@@ -725,7 +725,7 @@ export function PaymentsView() {
                               {due.remainingBalance > 0 ? (
                                 <button
                                   onClick={() => openCollectModal(due)}
-                                  className="rounded-lg bg-[#C9A04F] px-2.5 py-1 text-xs font-bold text-black transition-all hover:bg-[#b68d3e]"
+                                  className="rounded-lg bg-[#1A1815] px-2.5 py-1 text-xs font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B]"
                                 >
                                   Collect
                                 </button>
@@ -1058,7 +1058,7 @@ export function PaymentsView() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#C9A04F] px-5 py-2.5 text-sm font-bold text-black transition-all hover:bg-[#b68d3e]"
+                  className="rounded-xl bg-[#1A1815] px-5 py-2.5 text-sm font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B]"
                 >
                   Confirm Collection
                 </button>
@@ -1178,7 +1178,7 @@ export function PaymentsView() {
                       setViewingDueDetails(null);
                       openCollectModal(due);
                     }}
-                    className="rounded-xl bg-[#C9A04F] px-4 py-2 text-xs font-bold text-black hover:bg-[#b68d3e]"
+                    className="rounded-xl bg-[#1A1815] px-4 py-2 text-xs font-bold text-[#FAF8F5] hover:bg-[#8E735B]"
                   >
                     Collect Due Payment
                   </button>
@@ -1327,7 +1327,7 @@ export function PaymentsView() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#C9A04F] px-5 py-2.5 text-sm font-bold text-black transition-all hover:bg-[#b68d3e]"
+                  className="rounded-xl bg-[#1A1815] px-5 py-2.5 text-sm font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B]"
                 >
                   Confirm & Save Payment
                 </button>
@@ -1478,7 +1478,7 @@ export function PaymentsView() {
 
               <button
                 onClick={() => window.print()}
-                className="flex items-center gap-1.5 rounded-xl bg-[#C9A04F] px-4 py-2 text-xs font-bold text-black transition-all hover:bg-[#b68d3e]"
+                className="flex items-center gap-1.5 rounded-xl bg-[#1A1815] px-4 py-2 text-xs font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B]"
               >
                 <Printer size={14} />
                 <span>Print Official Receipt</span>

@@ -415,7 +415,7 @@ export function StaffView() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={() => setActiveSession(DEMO_ACCOUNTS["owner@gymcore.com"])}
-                className="rounded-xl bg-[#C9A04F] px-4 py-2 text-xs font-bold text-black hover:bg-[#b68d3e] transition"
+                className="rounded-xl bg-[#1A1815] px-4 py-2 text-xs font-bold text-[#FAF8F5] hover:bg-[#8E735B] transition"
               >
                 Switch to Owner (Vikram)
               </button>
@@ -471,7 +471,7 @@ export function StaffView() {
 
           <button
             onClick={openAddModal}
-            className="flex items-center gap-2 rounded-xl bg-[#C9A04F] px-5 py-3 text-sm font-bold text-black transition-all hover:bg-[#b68d3e] shadow-lg shadow-[#C9A04F]/10"
+            className="flex items-center gap-2 rounded-xl bg-[#1A1815] px-5 py-3 text-sm font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B] shadow-lg shadow-black/10"
           >
             <Plus size={18} />
             <span>Add Staff Member</span>
@@ -953,7 +953,7 @@ export function StaffView() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#C9A04F] px-5 py-2.5 text-sm font-bold text-black transition-all hover:bg-[#b68d3e]"
+                  className="rounded-xl bg-[#1A1815] px-5 py-2.5 text-sm font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B]"
                 >
                   {staffToEdit ? "Update Staff Record" : "Add Staff Member"}
                 </button>
@@ -1096,7 +1096,7 @@ export function StaffView() {
               <button
                 type="button"
                 onClick={() => setStaffToView(null)}
-                className="rounded-xl bg-[#C9A04F] px-5 py-2 text-xs font-bold text-black transition-all hover:bg-[#b68d3e]"
+                className="rounded-xl bg-[#1A1815] px-5 py-2 text-xs font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B]"
               >
                 Close Profile
               </button>
@@ -1138,7 +1138,7 @@ export function StaffView() {
                         setActiveSession(DEMO_ACCOUNTS["owner@gymcore.com"]);
                         showNotification("Switched to Owner demo role with deletion privileges");
                       }}
-                      className="rounded-xl bg-[#C9A04F] px-4 py-2 text-xs font-bold text-black hover:bg-[#b68d3e]"
+                      className="rounded-xl bg-[#1A1815] px-4 py-2 text-xs font-bold text-[#FAF8F5] hover:bg-[#8E735B]"
                     >
                       Switch to Owner to Delete
                     </button>

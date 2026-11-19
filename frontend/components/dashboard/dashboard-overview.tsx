@@ -350,14 +350,14 @@ export function DashboardOverview() {
                 href={action.href}
                 className={`flex items-center justify-between rounded-2xl p-4 transition-all duration-200 ${
                   action.primary
-                    ? "bg-[#C9A04F] text-black font-semibold hover:bg-[#b68d3e] shadow-lg shadow-[#C9A04F]/15"
+                    ? "bg-[#1A1815] text-[#FAF8F5] font-semibold hover:bg-[#8E735B] shadow-lg shadow-black/15"
                     : "border border-border bg-card text-foreground hover:border-[#C9A04F]/40 hover:bg-muted/40"
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                      action.primary ? "bg-black/10" : "bg-[#C9A04F]/10 text-[#C9A04F]"
+                      action.primary ? "bg-white/10 text-[#FAF8F5]" : "bg-[#C9A04F]/10 text-[#C9A04F]"
                     }`}
                   >
                     <Icon size={18} />
@@ -428,9 +428,9 @@ export function DashboardOverview() {
           </div>
 
           {/* Recharts Area Chart */}
-          <div className="mt-6 h-64 w-full">
+          <div className="mt-6 h-64 min-h-[256px] w-full">
             {isMounted ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
                 <AreaChart data={activeChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="gymcoreGoldGradient" x1="0" y1="0" x2="0" y2="1">
