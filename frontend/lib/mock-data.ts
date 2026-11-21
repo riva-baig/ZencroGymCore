@@ -25,6 +25,8 @@ export type Member = {
   joinDate: string;
   status: MemberStatus;
   emergencyContact?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
   address?: string;
   gender?: string;
   dob?: string;

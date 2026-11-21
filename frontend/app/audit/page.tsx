@@ -1,27 +1,18 @@
-import { Suspense } from "react";
-import { Sidebar } from "@/components/layout/sidebar";
-import { Topbar } from "@/components/layout/topbar";
-import { AuditView } from "@/components/audit/audit-view";
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 export default function AuditPage() {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace("/dashboard");
+  }, [router]);
+
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
-      <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar />
-        <main className="flex-1 p-6">
-          <Suspense
-            fallback={
-              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
-                Loading Audit Trail...
-              </div>
-            }
-          >
-            <AuditView />
-          </Suspense>
-        </main>
-      </div>
+    <div className="flex h-screen items-center justify-center text-sm text-muted-foreground">
+      Redirecting to dashboard...
     </div>
   );
 }
-

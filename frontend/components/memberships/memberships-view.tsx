@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   CreditCard,
@@ -193,7 +193,9 @@ export function MembershipsView() {
           durationMonths: created.durationMonths,
           price: created.price,
           description: created.tagline,
-        }).catch(() => {});
+        })
+          .then(() => syncPlansFromBackend())
+          .catch(() => {});
       }
       setIsCreateOpen(false);
       showNotification(`New membership plan "${created.name}" created!`);
@@ -233,6 +235,13 @@ export function MembershipsView() {
     }
   };
 
+  // Dynamic durations present in plans
+  const availableDurations = useMemo(() => {
+    const set = new Set(plans.map((p) => p.durationMonths));
+    if (set.size === 0) return [1, 3, 6, 12];
+    return Array.from(set).sort((a, b) => a - b);
+  }, [plans]);
+
   // Filter plans
   const filteredPlans = plans.filter((plan) => {
     const matchesQuery =
@@ -241,18 +250,30 @@ export function MembershipsView() {
       plan.features.some((f) => f.toLowerCase().includes(searchQuery.toLowerCase()));
 
     const matchesDuration =
-      durationFilter === "All" ||
-      (durationFilter === "1" && plan.durationMonths === 1) ||
-      (durationFilter === "3" && plan.durationMonths === 3) ||
-      (durationFilter === "12" && plan.durationMonths === 12);
+      durationFilter === "All" || String(plan.durationMonths) === durationFilter;
 
     return matchesQuery && matchesDuration;
   });
 
   // Calculate subscribers per plan
   const getSubscriberCount = (planName: string) => {
-    return members.filter((m) => m.plan.toLowerCase() === planName.toLowerCase()).length;
+    return members.filter((m) => m.plan.trim().toLowerCase() === planName.trim().toLowerCase()).length;
   };
+
+  // Most chosen tier dynamically computed
+  const mostChosenPlan = useMemo(() => {
+    if (plans.length === 0) return null;
+    let topPlan = plans[0];
+    let maxSubscribers = -1;
+    for (const p of plans) {
+      const count = members.filter((m) => m.plan.trim().toLowerCase() === p.name.trim().toLowerCase()).length;
+      if (count > maxSubscribers) {
+        maxSubscribers = count;
+        topPlan = p;
+      }
+    }
+    return { plan: topPlan, count: Math.max(0, maxSubscribers) };
+  }, [plans, members]);
 
   return (
     <div className="space-y-8">
@@ -303,7 +324,7 @@ export function MembershipsView() {
       </div>
 
       {/* Overview Stat Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
         <div className="rounded-xl border border-border bg-card p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Available Tiers</span>
@@ -312,7 +333,11 @@ export function MembershipsView() {
             </div>
           </div>
           <p className="mt-3 text-2xl font-bold">{plans.length} Active Plans</p>
-          <p className="mt-1 text-xs text-muted-foreground">Basic, Standard, Premium & Custom</p>
+          <p className="mt-1 text-xs text-muted-foreground truncate">
+            {plans.length > 0
+              ? plans.map((p) => p.name).slice(0, 3).join(", ") + (plans.length > 3 ? " & more" : "")
+              : "No plans active"}
+          </p>
         </div>
 
         <div className="rounded-xl border border-border bg-card p-5">
@@ -333,19 +358,14 @@ export function MembershipsView() {
               <TrendingUp size={18} />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold">Standard Tier</p>
-          <p className="mt-1 text-xs text-muted-foreground">3 Months • ₹3,999</p>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Backend Status</span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-500/10 text-purple-500">
-              <ShieldCheck size={18} />
-            </div>
-          </div>
-          <p className="mt-3 text-lg font-bold">Frontend Demo Data</p>
-          <p className="mt-1 text-xs text-muted-foreground">Ready for Riva&apos;s FastAPI backend</p>
+          <p className="mt-3 text-2xl font-bold">
+            {mostChosenPlan ? `${mostChosenPlan.plan.name} Tier` : "None"}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {mostChosenPlan
+              ? `${mostChosenPlan.plan.durationLabel} • ₹${mostChosenPlan.plan.price.toLocaleString("en-IN")}`
+              : "No plans active"}
+          </p>
         </div>
       </div>
 
@@ -358,9 +378,11 @@ export function MembershipsView() {
           className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-[#C9A04F]"
         >
           <option value="All">All Durations</option>
-          <option value="1">1 Month (Monthly)</option>
-          <option value="3">3 Months (Quarterly)</option>
-          <option value="12">12 Months (Annual)</option>
+          {availableDurations.map((dm: number) => (
+            <option key={dm} value={String(dm)}>
+              {dm} {dm === 1 ? "Month" : dm === 12 ? "Months (1 Year)" : "Months"}
+            </option>
+          ))}
         </select>
 
         <div className="relative max-w-sm flex-1">

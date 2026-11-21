@@ -47,7 +47,6 @@ const navigation = [
   { name: "Attendance", icon: CalendarCheck, href: "/attendance" },
   { name: "Staff", icon: UserCog, href: "/staff" },
   { name: "Reports", icon: BarChart3, href: "/reports" },
-  { name: "Audit Logs", icon: ShieldCheck, href: "/audit" },
 ];
 
 function getHeaderInfo(pathname: string): { title: string; subtitle: string } {
@@ -74,9 +73,6 @@ function getHeaderInfo(pathname: string): { title: string; subtitle: string } {
   }
   if (pathname.startsWith("/reports")) {
     return { title: "Reports", subtitle: "Analytics and performance insights" };
-  }
-  if (pathname.startsWith("/audit")) {
-    return { title: "Audit Trail", subtitle: "Immutable administrative governance and compliance logs" };
   }
   if (pathname.startsWith("/settings")) {
     return { title: "Settings", subtitle: "System configuration and preferences" };

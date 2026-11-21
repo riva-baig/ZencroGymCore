@@ -659,16 +659,37 @@ export const api = {
     list: (params?: { include_inactive?: boolean }) => {
       const qs = params?.include_inactive ? "?include_inactive=true" : "";
       return apiRequest<
-        Array<{
-          id: string;
-          tenant_id: string;
-          name: string;
-          description?: string;
-          duration_days: number;
-          price_paise: number;
-          is_active: boolean;
-          created_at: string;
-        }>
+        | {
+            items: Array<{
+              id: string;
+              tenant_id: string;
+              name: string;
+              description?: string;
+              duration?: number;
+              duration_unit?: "DAYS" | "MONTHS" | string;
+              price?: number | string;
+              duration_days?: number;
+              price_paise?: number;
+              is_active: boolean;
+              created_at: string;
+              updated_at?: string;
+            }>;
+            total: number;
+          }
+        | Array<{
+            id: string;
+            tenant_id: string;
+            name: string;
+            description?: string;
+            duration?: number;
+            duration_unit?: "DAYS" | "MONTHS" | string;
+            price?: number | string;
+            duration_days?: number;
+            price_paise?: number;
+            is_active: boolean;
+            created_at: string;
+            updated_at?: string;
+          }>
       >(`/membership-plans${qs}`, { method: "GET" });
     },
 
@@ -677,23 +698,31 @@ export const api = {
         id: string;
         name: string;
         description?: string;
-        duration_days: number;
-        price_paise: number;
+        duration?: number;
+        duration_unit?: string;
+        price?: number;
+        duration_days?: number;
+        price_paise?: number;
         is_active: boolean;
       }>(`/membership-plans/${encodeURIComponent(id)}`, { method: "GET" }),
 
     create: (data: {
       name: string;
       description?: string;
-      duration_days: number;
-      price_paise: number;
+      duration?: number;
+      duration_unit?: "DAYS" | "MONTHS";
+      price?: number;
+      duration_days?: number;
+      price_paise?: number;
       is_active?: boolean;
     }) =>
       apiRequest<{
         id: string;
         name: string;
-        duration_days: number;
-        price_paise: number;
+        duration?: number;
+        price?: number;
+        duration_days?: number;
+        price_paise?: number;
       }>("/membership-plans", {
         method: "POST",
         body: JSON.stringify(data),
@@ -702,6 +731,9 @@ export const api = {
     update: (id: string, data: {
       name?: string;
       description?: string;
+      duration?: number;
+      duration_unit?: "DAYS" | "MONTHS";
+      price?: number;
       duration_days?: number;
       price_paise?: number;
       is_active?: boolean;
@@ -709,8 +741,10 @@ export const api = {
       apiRequest<{
         id: string;
         name: string;
-        duration_days: number;
-        price_paise: number;
+        duration?: number;
+        price?: number;
+        duration_days?: number;
+        price_paise?: number;
       }>(`/membership-plans/${encodeURIComponent(id)}`, {
         method: "PUT",
         body: JSON.stringify(data),

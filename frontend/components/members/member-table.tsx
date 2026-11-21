@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -17,6 +17,7 @@ import {
   Sparkles,
   Upload,
   Download,
+  Loader2,
 } from "lucide-react";
 import {
   type Member,
@@ -34,6 +35,7 @@ import {
 } from "@/lib/phone-utils";
 import {
   syncMembersFromBackend,
+  syncPlansFromBackend,
   createMemberOnBackend,
   deleteMemberOnBackend,
   isBackendConnected,
@@ -46,11 +48,31 @@ export function MemberTable() {
   const members = useMembersStore();
   const plans = usePlansStore();
 
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [plansError, setPlansError] = useState<string | null>(null);
+
+  const loadPlans = useCallback(async () => {
+    if (!isBackendConnected()) return;
+    setPlansLoading(true);
+    setPlansError(null);
+    try {
+      const res = await syncPlansFromBackend();
+      if (!res.success && res.error) {
+        setPlansError(res.error);
+      }
+    } catch (err: any) {
+      setPlansError(err?.message || "Failed to load membership plans");
+    } finally {
+      setPlansLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (isBackendConnected()) {
       syncMembersFromBackend().catch(() => {});
+      loadPlans().catch(() => {});
     }
-  }, []);
+  }, [loadPlans]);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -64,14 +86,15 @@ export function MemberTable() {
   // Delete confirmation modal state
   const [memberToDelete, setMemberToDelete] = useState<Member | null>(null);
 
-  // Add Member Form state & field-level errors
+  // Add Member Form state & field-level errors (Plan requires explicit selection, no preselection)
   const [newMember, setNewMember] = useState({
     name: "",
     email: "",
     phone: "",
-    plan: "Standard",
+    plan: "",
     joinDate: "",
-    emergencyContact: "",
+    emergencyContactName: "",
+    emergencyContactPhone: "",
     address: "",
   });
 
@@ -81,6 +104,8 @@ export function MemberTable() {
     phone?: string;
     plan?: string;
     joinDate?: string;
+    emergencyContactName?: string;
+    emergencyContactPhone?: string;
   }>({});
 
   const exportMembersCsv = async () => {
@@ -184,12 +209,29 @@ export function MemberTable() {
       }
     }
 
-    if (!newMember.plan) {
+    if (!newMember.plan || newMember.plan.trim() === "") {
       errors.plan = "Please select a membership plan.";
     }
 
     if (!newMember.joinDate) {
       errors.joinDate = "Please choose a valid joining date.";
+    }
+
+    // Emergency Contact Name (Optional: letters, spaces, and periods only)
+    if (newMember.emergencyContactName.trim()) {
+      const nameRegex = /^[a-zA-Z\s\.]+$/;
+      if (!nameRegex.test(newMember.emergencyContactName.trim())) {
+        errors.emergencyContactName = "Name can only contain letters and spaces.";
+      }
+    }
+
+    // Emergency Contact Number (Optional: exactly 10 digits starting with 6, 7, 8, or 9)
+    if (newMember.emergencyContactPhone.trim()) {
+      const cleanPhone = sanitizeIndianMobile(newMember.emergencyContactPhone);
+      const phoneRegex = /^[6-9]\d{9}$/;
+      if (!phoneRegex.test(cleanPhone)) {
+        errors.emergencyContactPhone = "Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.";
+      }
     }
 
     setFormErrors(errors);
@@ -211,6 +253,11 @@ export function MemberTable() {
     const validUntilObj = new Date(joinDateObj);
     validUntilObj.setFullYear(validUntilObj.getFullYear() + 1);
 
+    const emName = newMember.emergencyContactName.trim();
+    const cleanEmPhone = sanitizeIndianMobile(newMember.emergencyContactPhone);
+    const emPhoneFormatted = cleanEmPhone.length === 10 ? formatIndianMobile(cleanEmPhone) : newMember.emergencyContactPhone.trim();
+    const emCombined = emName && emPhoneFormatted ? `${emName} (${emPhoneFormatted})` : emName || emPhoneFormatted || undefined;
+
     const memberToAdd: Member = {
       id: newId,
       name: newMember.name.trim(),
@@ -228,7 +275,9 @@ export function MemberTable() {
         month: "short",
         year: "numeric",
       }),
-      emergencyContact: newMember.emergencyContact.trim() || undefined,
+      emergencyContactName: emName || undefined,
+      emergencyContactPhone: emPhoneFormatted || undefined,
+      emergencyContact: emCombined,
       address: newMember.address.trim() || undefined,
       totalVisits: 0,
       lastVisit: "Just Joined",
@@ -240,8 +289,11 @@ export function MemberTable() {
         name: memberToAdd.name,
         email: memberToAdd.email,
         phone: memberToAdd.phone,
-        emergencyContact: memberToAdd.emergencyContact,
+        emergencyContactName: emName || undefined,
+        emergencyContactPhone: cleanEmPhone || undefined,
+        emergencyContact: emCombined,
         address: memberToAdd.address,
+        planName: memberToAdd.plan,
       }).catch(() => {});
     }
 
@@ -249,9 +301,10 @@ export function MemberTable() {
       name: "",
       email: "",
       phone: "",
-      plan: "Standard",
+      plan: "",
       joinDate: new Date().toISOString().split("T")[0],
-      emergencyContact: "",
+      emergencyContactName: "",
+      emergencyContactPhone: "",
       address: "",
     });
     setFormErrors({});
@@ -380,6 +433,9 @@ export function MemberTable() {
           <button
             type="button"
             onClick={() => {
+              if (plans.length === 0) {
+                loadPlans().catch(() => {});
+              }
               setNewMember((prev) => ({
                 ...prev,
                 joinDate: prev.joinDate || new Date().toISOString().split("T")[0],
@@ -614,12 +670,21 @@ export function MemberTable() {
 
               {/* Membership Plan */}
               <div>
-                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium">
-                  <Sparkles size={14} className="text-[#C9A04F]" />
-                  <span>Membership Plan *</span>
-                </label>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="flex items-center gap-1.5 text-xs font-medium">
+                    <Sparkles size={14} className="text-[#C9A04F]" />
+                    <span>Membership Plan *</span>
+                  </label>
+                  {plansLoading && (
+                    <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <Loader2 size={12} className="animate-spin text-[#C9A04F]" />
+                      Loading plans...
+                    </span>
+                  )}
+                </div>
                 <select
                   value={newMember.plan}
+                  disabled={plansLoading}
                   onChange={(e) => {
                     setNewMember({ ...newMember, plan: e.target.value });
                     if (formErrors.plan) setFormErrors({ ...formErrors, plan: undefined });
@@ -628,12 +693,32 @@ export function MemberTable() {
                     formErrors.plan ? "border-red-500" : "border-border"
                   }`}
                 >
+                  <option value="" disabled>
+                    {plansLoading ? "Loading plans..." : "Select a membership plan *"}
+                  </option>
+                  {plans.length === 0 && !plansLoading && (
+                    <option value="" disabled>
+                      No membership plans found
+                    </option>
+                  )}
                   {plans.map((p) => (
                     <option key={p.id} value={p.name}>
                       {p.name} Plan — ₹{p.price.toLocaleString("en-IN")} ({p.durationLabel})
                     </option>
                   ))}
                 </select>
+                {plansError && (
+                  <div className="mt-1 flex items-center justify-between text-xs text-red-500">
+                    <span>{plansError}</span>
+                    <button
+                      type="button"
+                      onClick={loadPlans}
+                      className="font-medium underline hover:text-red-400"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
                 {formErrors.plan && (
                   <p className="mt-1 text-xs text-red-500">{formErrors.plan}</p>
                 )}
@@ -661,20 +746,60 @@ export function MemberTable() {
                 )}
               </div>
 
-              {/* Emergency Contact */}
+              {/* Field A: Emergency Contact Name */}
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                  Emergency Contact (Optional)
+                  Emergency Contact Name (Optional)
                 </label>
                 <input
                   type="text"
-                  placeholder="Enter emergency contact details"
-                  value={newMember.emergencyContact}
-                  onChange={(e) =>
-                    setNewMember({ ...newMember, emergencyContact: e.target.value })
-                  }
-                  className="w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-[#C9A04F]"
+                  placeholder="e.g. Sarah Johnson"
+                  value={newMember.emergencyContactName}
+                  onChange={(e) => {
+                    setNewMember({ ...newMember, emergencyContactName: e.target.value });
+                    if (formErrors.emergencyContactName) {
+                      setFormErrors({ ...formErrors, emergencyContactName: undefined });
+                    }
+                  }}
+                  className={`w-full rounded-lg border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-[#C9A04F] ${
+                    formErrors.emergencyContactName ? "border-red-500" : "border-border"
+                  }`}
                 />
+                {formErrors.emergencyContactName && (
+                  <p className="mt-1 text-xs text-red-500">{formErrors.emergencyContactName}</p>
+                )}
+              </div>
+
+              {/* Field B: Emergency Contact Number */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    Emergency Contact Number (Optional)
+                  </label>
+                  <span className="text-[10px] text-muted-foreground">10 digits (6-9 prefix)</span>
+                </div>
+                <input
+                  type="tel"
+                  placeholder="Enter 10-digit mobile number"
+                  maxLength={14}
+                  value={newMember.emergencyContactPhone}
+                  onChange={(e) => {
+                    const digits = sanitizeIndianMobile(e.target.value).slice(0, 10);
+                    setNewMember({
+                      ...newMember,
+                      emergencyContactPhone: digits.length === 10 ? formatIndianMobile(digits) : digits,
+                    });
+                    if (formErrors.emergencyContactPhone) {
+                      setFormErrors({ ...formErrors, emergencyContactPhone: undefined });
+                    }
+                  }}
+                  className={`w-full rounded-lg border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-[#C9A04F] ${
+                    formErrors.emergencyContactPhone ? "border-red-500" : "border-border"
+                  }`}
+                />
+                {formErrors.emergencyContactPhone && (
+                  <p className="mt-1 text-xs text-red-500">{formErrors.emergencyContactPhone}</p>
+                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-3 border-t border-border">

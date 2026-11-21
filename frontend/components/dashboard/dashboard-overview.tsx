@@ -126,11 +126,6 @@ export function DashboardOverview() {
     .sort((a, b) => (a.daysUntil ?? 999) - (b.daysUntil ?? 999))
     .slice(0, 5);
 
-  const pendingDuesList = dues
-    .filter((d) => d.status !== "Paid")
-    .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
-    .slice(0, 5);
-
   const recentActivity = attendance.slice(0, 6);
 
   // Revenue & Activity Chart Calculations from Real Collections
@@ -556,143 +551,77 @@ export function DashboardOverview() {
         </div>
       </div>
 
-      {/* Due Payments & Recent Activity Feed */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Due Payments Card */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <div className="flex items-center justify-between border-b border-border pb-4">
-            <div className="flex items-center gap-2">
-              <Wallet size={18} className="text-amber-400" />
-              <div>
-                <h2 className="text-base font-bold text-foreground">Outstanding Fee Dues</h2>
-                <p className="text-xs text-muted-foreground">
-                  Uncollected balances across member accounts
-                </p>
-              </div>
+      {/* Real-Time Gym Floor Activity */}
+      <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+        <div className="flex items-center justify-between border-b border-border pb-4">
+          <div className="flex items-center gap-2">
+            <Activity size={18} className="text-[#C9A04F]" />
+            <div>
+              <h2 className="text-base font-bold text-foreground">Recent Gym Activity</h2>
+              <p className="text-xs text-muted-foreground">
+                Real-time floor check-ins and session check-outs
+              </p>
             </div>
-            <Link
-              href="/payments"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C9A04F] hover:underline"
-            >
-              <span>Manage Dues</span>
-              <ArrowUpRight size={13} />
-            </Link>
           </div>
-
-          <div className="mt-4 divide-y divide-border/60">
-            {pendingDuesList.length === 0 ? (
-              <div className="py-8 text-center">
-                <CheckCircle2 size={28} className="mx-auto text-emerald-400 opacity-60 mb-2" />
-                <p className="text-xs font-semibold text-foreground">All Dues Cleared</p>
-                <p className="text-[11px] text-muted-foreground mt-1">
-                  There are no outstanding member dues in the system.
-                </p>
-              </div>
-            ) : (
-              pendingDuesList.map((due) => (
-                <div key={due.id} className="flex items-center justify-between py-3 transition hover:bg-muted/20 px-1 rounded-lg">
-                  <div>
-                    <div className="text-xs font-bold text-foreground">{due.memberName}</div>
-                    <div className="text-[11px] text-muted-foreground">
-                      Due: {due.dueDate} • Inv #{due.id}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
-                      <div className="text-xs font-bold text-amber-400">
-                        ₹{due.remainingBalance.toLocaleString("en-IN")}
-                      </div>
-                      <span className="text-[10px] uppercase font-semibold text-muted-foreground">
-                        {due.status}
-                      </span>
-                    </div>
-
-                    <Link
-                      href="/payments"
-                      className="rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground hover:border-[#C9A04F] hover:text-[#C9A04F]"
-                    >
-                      Collect
-                    </Link>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+          <Link
+            href="/attendance"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#C9A04F] hover:underline"
+          >
+            <span>Live Attendance</span>
+            <ArrowUpRight size={13} />
+          </Link>
         </div>
 
-        {/* Real-Time Gym Floor Activity */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <div className="flex items-center justify-between border-b border-border pb-4">
-            <div className="flex items-center gap-2">
-              <Activity size={18} className="text-[#C9A04F]" />
-              <div>
-                <h2 className="text-base font-bold text-foreground">Recent Gym Activity</h2>
-                <p className="text-xs text-muted-foreground">
-                  Real-time floor check-ins and session check-outs
-                </p>
-              </div>
+        <div className="mt-4 divide-y divide-border/60">
+          {recentActivity.length === 0 ? (
+            <div className="py-8 text-center">
+              <Clock size={28} className="mx-auto text-muted-foreground opacity-50 mb-2" />
+              <p className="text-xs font-semibold text-foreground">No recent check-ins</p>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Start scanning or searching members to log floor sessions.
+              </p>
             </div>
-            <Link
-              href="/attendance"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C9A04F] hover:underline"
-            >
-              <span>Live Attendance</span>
-              <ArrowUpRight size={13} />
-            </Link>
-          </div>
-
-          <div className="mt-4 divide-y divide-border/60">
-            {recentActivity.length === 0 ? (
-              <div className="py-8 text-center">
-                <Clock size={28} className="mx-auto text-muted-foreground opacity-50 mb-2" />
-                <p className="text-xs font-semibold text-foreground">No recent check-ins</p>
-                <p className="text-[11px] text-muted-foreground mt-1">
-                  Start scanning or searching members to log floor sessions.
-                </p>
-              </div>
-            ) : (
-              recentActivity.map((rec) => (
-                <div key={rec.id} className="flex items-center justify-between py-2.5 transition hover:bg-muted/20 px-1 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold ${
-                        rec.status === "Present"
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : "bg-blue-500/10 text-blue-400"
-                      }`}
-                    >
-                      {rec.memberName.charAt(0)}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-foreground">{rec.memberName}</span>
-                        {rec.isOverride && (
-                          <span className="rounded bg-amber-500/15 px-1 py-0.2 text-[9px] font-bold text-amber-300">
-                            Override
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {rec.memberId} • In: {rec.checkInTime}
-                        {rec.checkOutTime && ` • Out: ${rec.checkOutTime}`}
-                      </div>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
+          ) : (
+            recentActivity.map((rec) => (
+              <div key={rec.id} className="flex items-center justify-between py-2.5 transition hover:bg-muted/20 px-1 rounded-lg">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold ${
                       rec.status === "Present"
-                        ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                        : "border border-blue-500/30 bg-blue-500/10 text-blue-400"
+                        ? "bg-emerald-500/10 text-emerald-400"
+                        : "bg-blue-500/10 text-blue-400"
                     }`}
                   >
-                    {rec.status}
-                  </span>
+                    {rec.memberName.charAt(0)}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-foreground">{rec.memberName}</span>
+                      {rec.isOverride && (
+                        <span className="rounded bg-amber-500/15 px-1 py-0.2 text-[9px] font-bold text-amber-300">
+                          Override
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {rec.memberId} • In: {rec.checkInTime}
+                      {rec.checkOutTime && ` • Out: ${rec.checkOutTime}`}
+                    </div>
+                  </div>
                 </div>
-              ))
-            )}
-          </div>
+
+                <span
+                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    rec.status === "Present"
+                      ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                      : "border border-blue-500/30 bg-blue-500/10 text-blue-400"
+                  }`}
+                >
+                  {rec.status}
+                </span>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

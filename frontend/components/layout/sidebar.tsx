@@ -27,7 +27,6 @@ const navigation = [
   { name: "Attendance", icon: CalendarCheck, href: "/attendance", frontDeskAllowed: true },
   { name: "Staff", icon: UserCog, href: "/staff", frontDeskAllowed: false },
   { name: "Reports", icon: BarChart3, href: "/reports", frontDeskAllowed: false },
-  { name: "Audit Logs", icon: ShieldCheck, href: "/audit", frontDeskAllowed: false },
 ];
 
 export function Sidebar() {
@@ -92,13 +91,12 @@ function SidebarContent() {
             <Link
               key={item.name}
               href={item.href}
-              className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all duration-150 ${
-                isActive
+              className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all duration-150 ${isActive
                   ? "bg-[#C9A04F]/15 text-[#C9A04F] font-semibold border-l-[3px] border-[#C9A04F]"
                   : isRestricted
-                  ? "text-muted-foreground/60 hover:bg-muted/30 hover:text-muted-foreground"
-                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-              }`}
+                    ? "text-muted-foreground/60 hover:bg-muted/30 hover:text-muted-foreground"
+                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                }`}
             >
               <div className="flex items-center gap-3">
                 <Icon
@@ -107,8 +105,8 @@ function SidebarContent() {
                     isActive
                       ? "text-[#C9A04F]"
                       : isRestricted
-                      ? "text-muted-foreground/50"
-                      : "text-muted-foreground"
+                        ? "text-muted-foreground/50"
+                        : "text-muted-foreground"
                   }
                 />
                 <span>{item.name}</span>
@@ -127,13 +125,12 @@ function SidebarContent() {
       <div className="border-t border-sidebar-border p-3 space-y-2">
         <Link
           href="/settings"
-          className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all duration-150 ${
-            isSettingsActive
+          className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all duration-150 ${isSettingsActive
               ? "bg-[#C9A04F]/15 text-[#C9A04F] font-semibold border-l-[3px] border-[#C9A04F]"
               : isFrontDesk
-              ? "text-muted-foreground/60 hover:bg-muted/30 hover:text-muted-foreground"
-              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-          }`}
+                ? "text-muted-foreground/60 hover:bg-muted/30 hover:text-muted-foreground"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+            }`}
         >
           <div className="flex items-center gap-3">
             <Settings
@@ -142,8 +139,8 @@ function SidebarContent() {
                 isSettingsActive
                   ? "text-[#C9A04F]"
                   : isFrontDesk
-                  ? "text-muted-foreground/50"
-                  : "text-muted-foreground"
+                    ? "text-muted-foreground/50"
+                    : "text-muted-foreground"
               }
             />
             <span>Settings</span>

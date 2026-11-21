@@ -51,40 +51,96 @@ export async function syncMembersFromBackend(): Promise<{ success: boolean; memb
   if (!getStoredAuthToken() && !isDemoModeEnabled()) {
     return { success: false, members: getStoredMembers(), error: "Not authenticated" };
   }
-  const res = await api.members.list({ page: 1, page_size: 100 });
-  if (res.success && res.data) {
-    const backendMembers: Member[] = res.data.items.map((item) => {
-      const statusMap: Record<string, "Active" | "Expired" | "Frozen"> = {
-        ACTIVE: "Active",
-        FROZEN: "Frozen",
-        EXPIRED: "Expired",
-        INACTIVE: "Expired",
-        CANCELLED: "Expired",
-      };
-      return {
-        id: String(item.id),
-        name: item.full_name,
-        email: item.email || "",
-        phone: item.phone || "",
-        plan: "Standard",
-        joinDate: item.created_at ? new Date(item.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "Today",
-        status: statusMap[item.status] || "Active",
-        emergencyContact: item.emergency_contact_name || undefined,
-        address: item.address || undefined,
-      };
-    });
-    saveMembers(backendMembers);
-    return { success: true, members: backendMembers };
+  try {
+    const res = await api.members.list({ page: 1, page_size: 100 });
+    if (res.success && res.data) {
+      // Attempt to get membership plan assignments from backend memberships if accessible
+      const memberPlanMap: Record<string, string> = {};
+      try {
+        const memRes = await api.memberships.list({ page: 1, page_size: 100 });
+        if (memRes.success && memRes.data && Array.isArray(memRes.data.items)) {
+          for (const m of memRes.data.items) {
+            const item = m as any;
+            if (item.member_id && item.membership_plan?.name) {
+              memberPlanMap[String(item.member_id)] = item.membership_plan.name;
+            }
+          }
+        }
+      } catch {
+        // Memberships list non-fatal
+      }
+
+      // Existing local members map to preserve locally assigned plan name
+      const existingMembers = getStoredMembers();
+      const existingPlanMap: Record<string, string> = {};
+      for (const em of existingMembers) {
+        if (em.id && em.plan && em.plan !== "Standard") {
+          existingPlanMap[em.id] = em.plan;
+          existingPlanMap[em.name.toLowerCase()] = em.plan;
+        }
+      }
+
+      const activePlans = getStoredPlans();
+      const defaultPlanName = activePlans.length > 0 ? activePlans[0].name : "Standard";
+
+      const backendMembers: Member[] = res.data.items.map((item) => {
+        const statusMap: Record<string, "Active" | "Expired" | "Frozen"> = {
+          ACTIVE: "Active",
+          FROZEN: "Frozen",
+          EXPIRED: "Expired",
+          INACTIVE: "Expired",
+          CANCELLED: "Expired",
+        };
+
+        const memberIdStr = String(item.id);
+        const resolvedPlan =
+          memberPlanMap[memberIdStr] ||
+          existingPlanMap[memberIdStr] ||
+          existingPlanMap[item.full_name.toLowerCase()] ||
+          (activePlans.length === 1 ? activePlans[0].name : defaultPlanName);
+
+        const emName = item.emergency_contact_name?.trim();
+        const emPhone = item.emergency_contact_phone?.trim();
+        const emCombined = emName && emPhone ? `${emName} (${emPhone})` : emName || emPhone || undefined;
+
+        return {
+          id: memberIdStr,
+          name: item.full_name,
+          email: item.email || "",
+          phone: item.phone || "",
+          plan: resolvedPlan,
+          joinDate: item.created_at
+            ? new Date(item.created_at).toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })
+            : "Today",
+          status: statusMap[item.status] || "Active",
+          emergencyContactName: emName || undefined,
+          emergencyContactPhone: emPhone || undefined,
+          emergencyContact: emCombined,
+          address: item.address || undefined,
+        };
+      });
+      saveMembers(backendMembers);
+      return { success: true, members: backendMembers };
+    }
+    return { success: false, members: getStoredMembers(), error: res.error };
+  } catch (err: any) {
+    return { success: false, members: getStoredMembers(), error: err?.message || "Failed to sync members" };
   }
-  return { success: false, members: getStoredMembers(), error: res.error };
 }
 
 export async function createMemberOnBackend(data: {
   name: string;
   email?: string;
   phone?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
   emergencyContact?: string;
   address?: string;
+  planName?: string;
 }): Promise<{ success: boolean; member?: Member; error?: string }> {
   const token = getStoredAuthToken();
   if (token) {
@@ -92,7 +148,8 @@ export async function createMemberOnBackend(data: {
       full_name: data.name.trim(),
       email: data.email?.trim() || undefined,
       phone: data.phone?.trim() || undefined,
-      emergency_contact_name: data.emergencyContact?.trim() || undefined,
+      emergency_contact_name: data.emergencyContactName?.trim() || data.emergencyContact?.trim() || undefined,
+      emergency_contact_phone: data.emergencyContactPhone?.trim() || undefined,
       address: data.address?.trim() || undefined,
     });
     if (!res.success || !res.data) {
@@ -329,25 +386,64 @@ export async function syncPlansFromBackend(): Promise<{ success: boolean; plans:
   const token = getStoredAuthToken();
   if (!token) return { success: false, plans: getStoredPlans(), error: "Not authenticated" };
 
-  const res = await api.membershipPlans.list({ include_inactive: false });
-  if (res.success && res.data) {
-    const backendPlans: MembershipPlanItem[] = res.data.map((p) => {
-      const months = Math.max(1, Math.round(p.duration_days / 30));
-      return {
-        id: String(p.id),
-        name: p.name,
-        durationMonths: months,
-        durationLabel: `${months} Month(s)`,
-        tagline: "Full access gym membership",
-        price: Math.round(p.price_paise / 100),
-        description: p.description || `${p.name} Membership Plan`,
-        features: ["Full Gym Floor Access", "Locker Room Access"],
-      };
-    });
-    savePlans(backendPlans);
-    return { success: true, plans: backendPlans };
+  try {
+    const res = await api.membershipPlans.list({ include_inactive: false });
+    if (res.success && res.data) {
+      const rawList = Array.isArray(res.data)
+        ? res.data
+        : Array.isArray((res.data as any).items)
+        ? (res.data as any).items
+        : [];
+
+      const backendPlans: MembershipPlanItem[] = rawList.map((p: any) => {
+        let months = 1;
+        if (p.duration_unit === "MONTHS" && typeof p.duration === "number") {
+          months = p.duration;
+        } else if (p.duration_unit === "DAYS" && typeof p.duration === "number") {
+          months = Math.max(1, Math.round(p.duration / 30));
+        } else if (typeof p.duration_days === "number") {
+          months = Math.max(1, Math.round(p.duration_days / 30));
+        } else if (typeof p.duration === "number") {
+          months = p.duration;
+        }
+
+        let price = 0;
+        if (typeof p.price !== "undefined" && p.price !== null) {
+          price = typeof p.price === "string" ? parseFloat(p.price) : Number(p.price);
+        } else if (typeof p.price_paise !== "undefined" && p.price_paise !== null) {
+          price = Math.round(p.price_paise / 100);
+        }
+
+        const durationLabel =
+          months === 1
+            ? "1 Month"
+            : months === 12
+            ? "12 Months (1 Year)"
+            : `${months} Months`;
+
+        return {
+          id: String(p.id),
+          name: p.name,
+          durationMonths: months,
+          durationLabel,
+          tagline: p.description || "Full access gym membership",
+          price,
+          description: p.description || `${p.name} Membership Plan`,
+          features: ["Full Gym Floor Access", "Locker Room Access", "Mobile app check-in"],
+          color: "border-border",
+        };
+      });
+
+      if (backendPlans.length > 0) {
+        savePlans(backendPlans);
+        return { success: true, plans: backendPlans };
+      }
+      return { success: true, plans: getStoredPlans() };
+    }
+    return { success: false, plans: getStoredPlans(), error: res.error };
+  } catch (err: any) {
+    return { success: false, plans: getStoredPlans(), error: err?.message || "Failed to sync plans" };
   }
-  return { success: false, plans: getStoredPlans(), error: res.error };
 }
 
 export async function createPlanOnBackend(data: {
@@ -360,9 +456,12 @@ export async function createPlanOnBackend(data: {
   if (token) {
     const res = await api.membershipPlans.create({
       name: data.name.trim(),
+      description: data.description?.trim(),
+      duration: data.durationMonths,
+      duration_unit: "MONTHS",
+      price: data.price,
       duration_days: data.durationMonths * 30,
       price_paise: Math.round(data.price * 100),
-      description: data.description?.trim(),
     });
     if (!res.success) {
       return { success: false, error: res.error || "Failed to create membership plan" };
