@@ -34,7 +34,7 @@ export function MarketingFeatures() {
     {
       number: "04",
       title: "Floor Attendance",
-      description: "Fast front-desk check-in and QR verification. Monitor floor capacity and member frequency in real time.",
+      description: "Fast front-desk check-in and membership verification. Monitor floor capacity and member frequency in real time.",
       icon: CalendarCheck,
     },
     {

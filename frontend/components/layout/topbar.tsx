@@ -287,7 +287,7 @@ function TopbarContent() {
                       <div className="flex-1">
                         <p className="text-xs font-semibold text-foreground">Floor Attendance</p>
                         <p className="text-[11px] text-muted-foreground">
-                          Real-time QR and manual check-in processing active.
+                          Real-time manual check-in processing active.
                         </p>
                         <span className="text-[10px] text-muted-foreground/70">Live logs</span>
                       </div>

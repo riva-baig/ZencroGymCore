@@ -409,7 +409,7 @@ export default function LoginPage() {
               </div>
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 size={14} className="text-[#F4EFE6]" />
-                <span>Fast Front-Desk QR Processing</span>
+                <span>Fast Front-Desk Check-In Processing</span>
               </div>
             </div>
           </div>

@@ -247,7 +247,7 @@ export function DashboardOverview() {
       primary: true,
     },
     {
-      label: "QR Attendance",
+      label: "Live Attendance",
       description: "Check in members on floor",
       href: "/attendance",
       icon: CalendarCheck,

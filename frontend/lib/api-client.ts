@@ -758,10 +758,12 @@ export const api = {
 
   // Memberships Subscriptions
   memberships: {
-    list: (params?: { page?: number; page_size?: number }) => {
+    list: (params?: { page?: number; page_size?: number; member_id?: string; status?: string }) => {
       const qs = new URLSearchParams();
       if (params?.page) qs.set("page", String(params.page));
       if (params?.page_size) qs.set("page_size", String(params.page_size));
+      if (params?.member_id) qs.set("member_id", params.member_id);
+      if (params?.status) qs.set("membership_status", params.status);
       const q = qs.toString();
       return apiRequest<{
         items: Array<{

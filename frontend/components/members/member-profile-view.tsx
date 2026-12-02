@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -37,6 +37,10 @@ import {
 } from "@/lib/phone-utils";
 import {
   updateMemberOnBackend,
+  freezeMemberOnBackend,
+  unfreezeMemberOnBackend,
+  renewMemberOnBackend,
+  syncMembersFromBackend,
   isBackendConnected,
 } from "@/lib/backend-sync";
 
@@ -49,6 +53,12 @@ export function MemberProfileView({ memberId }: Props) {
   const members = useMembersStore();
   const plans = usePlansStore();
 
+  useEffect(() => {
+    if (isBackendConnected()) {
+      syncMembersFromBackend().catch(() => {});
+    }
+  }, []);
+
   const member = members.find(
     (m) => m.id.toLowerCase() === memberId.toLowerCase()
   );
@@ -56,6 +66,7 @@ export function MemberProfileView({ memberId }: Props) {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isRenewOpen, setIsRenewOpen] = useState(false);
   const [renewMonths, setRenewMonths] = useState(12);
+  const [freezeLoading, setFreezeLoading] = useState(false);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
     message: string;
@@ -176,8 +187,13 @@ export function MemberProfileView({ memberId }: Props) {
     showFeedback(`Profile for ${updated.name} updated successfully!`);
   };
 
-  const handleToggleFreeze = () => {
-    if (!member) return;
+  const handleToggleFreeze = async () => {
+    if (!member || freezeLoading) return;
+    setFreezeLoading(true);
+
+    const willFreeze = member.status !== "Frozen";
+
+    // 1. Immediately toggle in local store for responsive feedback
     const updated = toggleFreezeMember(member.id);
     if (updated) {
       showFeedback(
@@ -186,9 +202,24 @@ export function MemberProfileView({ memberId }: Props) {
           : `Membership for ${member.name} has been REACTIVATED!`
       );
     }
+
+    // 2. Persist to backend if connected
+    if (isBackendConnected()) {
+      try {
+        if (willFreeze) {
+          await freezeMemberOnBackend(member.id);
+        } else {
+          await unfreezeMemberOnBackend(member.id);
+        }
+      } catch (err) {
+        console.error("Backend freeze sync error:", err);
+      }
+    }
+
+    setFreezeLoading(false);
   };
 
-  const handleConfirmRenew = (e: React.FormEvent) => {
+  const handleConfirmRenew = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!member) return;
     const updated = renewMember(member.id, renewMonths);
@@ -197,6 +228,9 @@ export function MemberProfileView({ memberId }: Props) {
       showFeedback(
         `Membership for ${member.name} renewed until ${updated.validUntil}!`
       );
+    }
+    if (isBackendConnected()) {
+      renewMemberOnBackend(member.id, renewMonths).catch(() => {});
     }
   };
 
@@ -309,14 +343,23 @@ export function MemberProfileView({ memberId }: Props) {
 
           <button
             onClick={handleToggleFreeze}
+            disabled={freezeLoading}
             className={`flex items-center gap-2 rounded-xl border px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium transition touch-manipulation min-h-[40px] ${
+              freezeLoading ? "opacity-60 cursor-not-allowed" : ""
+            } ${
               member.status === "Frozen"
                 ? "border-cyan-500/40 bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20"
                 : "border-border bg-card text-foreground hover:bg-muted"
             }`}
           >
             <Snowflake size={15} />
-            <span>{member.status === "Frozen" ? "Unfreeze Plan" : "Freeze Plan"}</span>
+            <span>
+              {freezeLoading
+                ? "Updating..."
+                : member.status === "Frozen"
+                ? "Unfreeze Plan"
+                : "Freeze Plan"}
+            </span>
           </button>
 
           <button

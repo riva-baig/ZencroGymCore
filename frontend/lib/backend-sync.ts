@@ -54,15 +54,46 @@ export async function syncMembersFromBackend(): Promise<{ success: boolean; memb
   try {
     const res = await api.members.list({ page: 1, page_size: 100 });
     if (res.success && res.data) {
-      // Attempt to get membership plan assignments from backend memberships if accessible
+      // Attempt to get membership plan assignments & status from backend memberships
       const memberPlanMap: Record<string, string> = {};
+      const memberStatusMap: Record<string, "Active" | "Expired" | "Frozen"> = {};
+      const memberValidUntilMap: Record<string, string> = {};
+
       try {
         const memRes = await api.memberships.list({ page: 1, page_size: 100 });
         if (memRes.success && memRes.data && Array.isArray(memRes.data.items)) {
+          // Backend memberships are ordered by created_at DESC; first hit is the latest membership
           for (const m of memRes.data.items) {
             const item = m as any;
-            if (item.member_id && item.membership_plan?.name) {
-              memberPlanMap[String(item.member_id)] = item.membership_plan.name;
+            const memId = String(item.member_id || "");
+            if (!memId) continue;
+
+            if (!memberPlanMap[memId] && item.membership_plan?.name) {
+              memberPlanMap[memId] = item.membership_plan.name;
+            }
+
+            if (!memberStatusMap[memId] && item.status) {
+              const msStatus = String(item.status).toUpperCase();
+              if (msStatus === "FROZEN") {
+                memberStatusMap[memId] = "Frozen";
+              } else if (msStatus === "ACTIVE") {
+                memberStatusMap[memId] = "Active";
+              } else if (msStatus === "EXPIRED" || msStatus === "CANCELLED") {
+                memberStatusMap[memId] = "Expired";
+              }
+            }
+
+            if (!memberValidUntilMap[memId] && item.end_date) {
+              try {
+                const d = new Date(item.end_date);
+                if (!isNaN(d.getTime())) {
+                  memberValidUntilMap[memId] = d.toLocaleDateString("en-GB", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  });
+                }
+              } catch {}
             }
           }
         }
@@ -70,13 +101,34 @@ export async function syncMembersFromBackend(): Promise<{ success: boolean; memb
         // Memberships list non-fatal
       }
 
-      // Existing local members map to preserve locally assigned plan name
+      // Existing local members map to preserve locally assigned plan, status, and stats
       const existingMembers = getStoredMembers();
       const existingPlanMap: Record<string, string> = {};
+      const existingStatusMap: Record<string, "Active" | "Expired" | "Frozen"> = {};
+      const existingValidUntilMap: Record<string, string> = {};
+      const existingVisitsMap: Record<string, number> = {};
+      const existingLastVisitMap: Record<string, string | undefined> = {};
+
       for (const em of existingMembers) {
-        if (em.id && em.plan && em.plan !== "Standard") {
-          existingPlanMap[em.id] = em.plan;
-          existingPlanMap[em.name.toLowerCase()] = em.plan;
+        if (em.id) {
+          if (em.plan && em.plan !== "Standard") {
+            existingPlanMap[em.id] = em.plan;
+            existingPlanMap[em.name.toLowerCase()] = em.plan;
+          }
+          if (em.status) {
+            existingStatusMap[em.id] = em.status;
+            existingStatusMap[em.name.toLowerCase()] = em.status;
+          }
+          if (em.validUntil) {
+            existingValidUntilMap[em.id] = em.validUntil;
+            existingValidUntilMap[em.name.toLowerCase()] = em.validUntil;
+          }
+          if (em.totalVisits) {
+            existingVisitsMap[em.id] = em.totalVisits;
+          }
+          if (em.lastVisit) {
+            existingLastVisitMap[em.id] = em.lastVisit;
+          }
         }
       }
 
@@ -96,8 +148,31 @@ export async function syncMembersFromBackend(): Promise<{ success: boolean; memb
         const resolvedPlan =
           memberPlanMap[memberIdStr] ||
           existingPlanMap[memberIdStr] ||
-          existingPlanMap[item.full_name.toLowerCase()] ||
+          existingPlanMap[item.full_name?.toLowerCase()] ||
           (activePlans.length === 1 ? activePlans[0].name : defaultPlanName);
+
+        // Status resolution priority:
+        // 1. Backend membership status (from /memberships)
+        // 2. Existing local status (preserves local freeze / demo mode state)
+        // 3. Backend member.status (from /members)
+        // 4. Default to Active
+        let resolvedStatus: "Active" | "Expired" | "Frozen" = "Active";
+        if (memberStatusMap[memberIdStr]) {
+          resolvedStatus = memberStatusMap[memberIdStr];
+        } else if (existingStatusMap[memberIdStr] === "Frozen") {
+          resolvedStatus = "Frozen";
+        } else if (item.full_name && existingStatusMap[item.full_name.toLowerCase()] === "Frozen") {
+          resolvedStatus = "Frozen";
+        } else if (item.status && statusMap[item.status]) {
+          resolvedStatus = statusMap[item.status];
+        } else if (existingStatusMap[memberIdStr]) {
+          resolvedStatus = existingStatusMap[memberIdStr];
+        }
+
+        const resolvedValidUntil =
+          memberValidUntilMap[memberIdStr] ||
+          existingValidUntilMap[memberIdStr] ||
+          (item.full_name ? existingValidUntilMap[item.full_name.toLowerCase()] : undefined);
 
         const emName = item.emergency_contact_name?.trim();
         const emPhone = item.emergency_contact_phone?.trim();
@@ -116,7 +191,10 @@ export async function syncMembersFromBackend(): Promise<{ success: boolean; memb
                 year: "numeric",
               })
             : "Today",
-          status: statusMap[item.status] || "Active",
+          status: resolvedStatus,
+          validUntil: resolvedValidUntil,
+          totalVisits: existingVisitsMap[memberIdStr] ?? 0,
+          lastVisit: existingLastVisitMap[memberIdStr],
           emergencyContactName: emName || undefined,
           emergencyContactPhone: emPhone || undefined,
           emergencyContact: emCombined,
@@ -194,6 +272,163 @@ export async function deleteMemberOnBackend(id: string): Promise<{ success: bool
     }
   }
   return { success: true };
+}
+
+/**
+ * FREEZE / UNFREEZE / RENEW MEMBER ON BACKEND
+ */
+export async function freezeMemberOnBackend(
+  memberId: string,
+  reason: string = "Member requested freeze"
+): Promise<{ success: boolean; error?: string }> {
+  // 1. Immediately ensure local store has Frozen status
+  const members = getStoredMembers();
+  const target = members.find((m) => m.id.toLowerCase() === memberId.toLowerCase());
+  if (target) {
+    target.status = "Frozen";
+    saveMembers(members);
+  }
+
+  const token = getStoredAuthToken();
+  if (!token) {
+    return { success: true };
+  }
+
+  try {
+    // 2. Fetch memberships for this member from backend
+    const memRes = await api.memberships.list({ member_id: memberId, page: 1, page_size: 10 });
+    let membershipId: string | null = null;
+    let membershipEndDate: string | null = null;
+
+    if (memRes.success && memRes.data && Array.isArray(memRes.data.items) && memRes.data.items.length > 0) {
+      // Find an active or existing membership
+      const ms = memRes.data.items.find((m: any) => String(m.status).toUpperCase() === "ACTIVE") || memRes.data.items[0];
+      if (ms) {
+        membershipId = String(ms.id);
+        membershipEndDate = ms.end_date;
+      }
+    }
+
+    // If member has no backend membership row yet, create one from their plan
+    if (!membershipId) {
+      const plansRes = await api.membershipPlans.list({ include_inactive: false });
+      if (plansRes.success && plansRes.data) {
+        const rawPlans = (Array.isArray(plansRes.data) ? plansRes.data : (plansRes.data as any).items || []) as any[];
+        if (rawPlans.length > 0) {
+          const matchingPlan = rawPlans.find((p: any) => p.name?.toLowerCase() === target?.plan?.toLowerCase()) || rawPlans[0];
+          const now = new Date();
+          const startStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+          const createMs = await api.memberships.create({
+            member_id: memberId,
+            plan_id: matchingPlan.id,
+            start_date: startStr,
+          });
+          if (createMs.success && createMs.data) {
+            membershipId = String(createMs.data.id);
+            membershipEndDate = (createMs.data as any).end_date;
+          }
+        }
+      }
+    }
+
+    if (membershipId) {
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+      // Default freeze for 30 days
+      const thirtyDays = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      let freezeEndStr = `${thirtyDays.getFullYear()}-${String(thirtyDays.getMonth() + 1).padStart(2, "0")}-${String(thirtyDays.getDate()).padStart(2, "0")}`;
+
+      if (membershipEndDate) {
+        const endD = new Date(membershipEndDate);
+        if (endD > now && thirtyDays >= endD) {
+          freezeEndStr = membershipEndDate;
+        }
+      }
+
+      const freezeRes = await api.memberships.freeze(membershipId, {
+        freeze_start_date: todayStr,
+        freeze_end_date: freezeEndStr,
+        reason,
+      });
+
+      if (!freezeRes.success) {
+        console.warn("Backend membership freeze warning:", freezeRes.error);
+      }
+    }
+
+    // Refresh store from backend to lock in synchronization
+    await syncMembersFromBackend();
+    return { success: true };
+  } catch (err: any) {
+    console.error("Failed to freeze member on backend:", err);
+    return { success: false, error: err?.message || "Freeze operation failed" };
+  }
+}
+
+export async function unfreezeMemberOnBackend(
+  memberId: string,
+  reason: string = "Member requested unfreeze"
+): Promise<{ success: boolean; error?: string }> {
+  // 1. Immediately ensure local store has Active status
+  const members = getStoredMembers();
+  const target = members.find((m) => m.id.toLowerCase() === memberId.toLowerCase());
+  if (target) {
+    target.status = "Active";
+    saveMembers(members);
+  }
+
+  const token = getStoredAuthToken();
+  if (!token) {
+    return { success: true };
+  }
+
+  try {
+    const memRes = await api.memberships.list({ member_id: memberId, page: 1, page_size: 10 });
+    if (memRes.success && memRes.data && Array.isArray(memRes.data.items)) {
+      const frozenMs = memRes.data.items.find((m: any) => String(m.status).toUpperCase() === "FROZEN");
+      if (frozenMs) {
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        const unfreezeRes = await api.memberships.unfreeze(String(frozenMs.id), {
+          unfreeze_date: todayStr,
+          reason,
+        });
+        if (!unfreezeRes.success) {
+          console.warn("Backend membership unfreeze warning:", unfreezeRes.error);
+        }
+      }
+    }
+
+    // Refresh store from backend to lock in synchronization
+    await syncMembersFromBackend();
+    return { success: true };
+  } catch (err: any) {
+    console.error("Failed to unfreeze member on backend:", err);
+    return { success: false, error: err?.message || "Unfreeze operation failed" };
+  }
+}
+
+export async function renewMemberOnBackend(
+  memberId: string,
+  durationMonths: number = 12
+): Promise<{ success: boolean; error?: string }> {
+  const token = getStoredAuthToken();
+  if (!token) return { success: true };
+
+  try {
+    const memRes = await api.memberships.list({ member_id: memberId, page: 1, page_size: 10 });
+    if (memRes.success && memRes.data && Array.isArray(memRes.data.items) && memRes.data.items.length > 0) {
+      const ms = memRes.data.items[0];
+      await api.memberships.renew(String(ms.id), {
+        duration_days: durationMonths * 30,
+      });
+      await syncMembersFromBackend();
+    }
+    return { success: true };
+  } catch {
+    return { success: true };
+  }
 }
 
 /**

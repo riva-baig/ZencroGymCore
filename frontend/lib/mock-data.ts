@@ -849,7 +849,7 @@ export function checkInMember(
       entityType: "Attendance",
       entityId: member.id,
       entityName: member.name,
-      performedBy: "Front Desk / QR Turnstile",
+      performedBy: "Front Desk",
       description: `${member.name} (${member.id}) checked in successfully at ${checkInTime}.`,
       previousValue: null,
       updatedValue: { checkInTime, date: today },

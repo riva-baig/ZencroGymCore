@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   UserCheck,
@@ -15,8 +15,6 @@ import {
   Sparkles,
   ShieldCheck,
   UserX,
-  QrCode,
-  Camera,
   ShieldAlert,
   AlertTriangle,
   X,
@@ -60,20 +58,6 @@ export function AttendanceView() {
   const [fastSearchQuery, setFastSearchQuery] = useState("");
   const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false);
 
-  // QR Scanner Modal state
-  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
-  const isQrScannerOpenRef = useRef(false);
-  const [cameraState, setCameraState] = useState<"idle" | "requesting" | "active" | "denied" | "unsupported">("idle");
-  const [manualQrInput, setManualQrInput] = useState("");
-  const [cameraErrorMsg, setCameraErrorMsg] = useState("");
-  const [scannerNotification, setScannerNotification] = useState<{
-    type: "success" | "error" | "warning";
-    message: string;
-  } | null>(null);
-  const scannerTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-
   // Manual Override Modal state
   const [overrideTargetMember, setOverrideTargetMember] = useState<Member | null>(null);
   const [overrideReason, setOverrideReason] = useState("Manager Approved Grace Access");
@@ -91,19 +75,6 @@ export function AttendanceView() {
     setTimeout(() => {
       setNotification(null);
     }, 5000);
-  };
-
-  const showScannerNotification = (
-    message: string,
-    type: "success" | "error" | "warning" = "warning"
-  ) => {
-    if (scannerTimeoutRef.current) {
-      clearTimeout(scannerTimeoutRef.current);
-    }
-    setScannerNotification({ message, type });
-    scannerTimeoutRef.current = setTimeout(() => {
-      setScannerNotification(null);
-    }, 6000);
   };
 
   // Compute stats for today
@@ -131,13 +102,8 @@ export function AttendanceView() {
   );
 
   // Handle standard Check In execution
-  const executeCheckIn = (
-    memberInput: string,
-    options?: { fromScanner?: boolean }
-  ) => {
-    const isFromScanner = Boolean(
-      options?.fromScanner || isQrScannerOpen || isQrScannerOpenRef.current
-    );
+  // Handle standard Check In execution
+  const executeCheckIn = (memberInput: string) => {
     const trimmed = memberInput.trim();
     if (!trimmed) return;
 
@@ -152,12 +118,7 @@ export function AttendanceView() {
     });
 
     if (!member) {
-      const notFoundMsg = `Member "${trimmed}" was not found in gym registry.`;
-      if (isFromScanner) {
-        showScannerNotification(notFoundMsg, "error");
-      } else {
-        showNotification(notFoundMsg, "error");
-      }
+      showNotification(`Member "${trimmed}" was not found in gym registry.`, "error");
       return;
     }
 
@@ -167,38 +128,18 @@ export function AttendanceView() {
       if (isBackendConnected()) {
         checkInOnBackend({ memberId: member.id }).catch(() => {});
       }
-      if (scannerTimeoutRef.current) {
-        clearTimeout(scannerTimeoutRef.current);
-        scannerTimeoutRef.current = null;
-      }
-      setScannerNotification(null);
       showNotification(res.message, "success");
       setFastSearchQuery("");
-      setManualQrInput("");
       setIsSearchDropdownOpen(false);
-      if (isFromScanner) {
-        closeQrScanner();
-      }
     } else {
       if (res.blockedReason === "expired" || res.blockedReason === "frozen") {
-        if (isFromScanner) {
-          showScannerNotification(res.message, "warning");
-        }
         // Trigger Admin Override option
         setOverrideTargetMember(member);
         setOverrideBlockedCause(res.message);
       } else if (res.blockedReason === "already_present") {
-        if (isFromScanner) {
-          showScannerNotification(res.message, "warning");
-        } else {
-          showNotification(res.message, "warning");
-        }
+        showNotification(res.message, "warning");
       } else {
-        if (isFromScanner) {
-          showScannerNotification(res.message, "error");
-        } else {
-          showNotification(res.message, "error");
-        }
+        showNotification(res.message, "error");
       }
     }
   };
@@ -230,9 +171,6 @@ export function AttendanceView() {
       setCustomOverrideReason("");
       setFastSearchQuery("");
       setIsSearchDropdownOpen(false);
-      if (isQrScannerOpen) {
-        closeQrScanner();
-      }
     } else {
       showNotification(res.message, "error");
     }
@@ -250,79 +188,6 @@ export function AttendanceView() {
       showNotification(res.message, "error");
     }
   };
-
-  // Camera stream management for QR Scanner
-  const startCamera = async () => {
-    setCameraState("requesting");
-    setCameraErrorMsg("");
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraState("unsupported");
-      setCameraErrorMsg("Camera access is not supported by your browser. Please use manual entry.");
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-      setCameraState("active");
-    } catch (err: unknown) {
-      const error = err as { name?: string; message?: string };
-      console.warn("Camera access error:", error);
-      if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError") {
-        setCameraState("denied");
-        setCameraErrorMsg("Camera access was denied. Please allow permissions in browser settings or use manual entry.");
-      } else {
-        setCameraState("unsupported");
-        setCameraErrorMsg("No compatible camera device found. Please enter Member ID below.");
-      }
-    }
-  };
-
-  const openQrScanner = () => {
-    isQrScannerOpenRef.current = true;
-    if (scannerTimeoutRef.current) {
-      clearTimeout(scannerTimeoutRef.current);
-      scannerTimeoutRef.current = null;
-    }
-    setScannerNotification(null);
-    setManualQrInput("");
-    setIsQrScannerOpen(true);
-    startCamera();
-  };
-
-  const closeQrScanner = () => {
-    isQrScannerOpenRef.current = false;
-    if (scannerTimeoutRef.current) {
-      clearTimeout(scannerTimeoutRef.current);
-      scannerTimeoutRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
-    setCameraState("idle");
-    setIsQrScannerOpen(false);
-    setManualQrInput("");
-    setScannerNotification(null);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (scannerTimeoutRef.current) {
-        clearTimeout(scannerTimeoutRef.current);
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-      }
-    };
-  }, []);
 
   // Filtered attendance history records
   const filteredRecords = attendance.filter((record) => {
@@ -388,20 +253,13 @@ export function AttendanceView() {
               Daily Attendance System
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Fast member check-ins with instant search, camera-ready QR scanner interface, membership
+              Fast member check-ins with instant search, membership
               expiry alerts, and administrative override logging.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              onClick={openQrScanner}
-              className="flex items-center gap-2 rounded-xl bg-[#1A1815] px-4 py-2.5 text-xs font-bold text-[#FAF8F5] transition-all hover:bg-[#8E735B] shadow-lg shadow-black/10"
-            >
-              <QrCode size={16} />
-              <span>Open QR Scanner</span>
-            </button>
-            <div className="hidden sm:flex items-center gap-2 rounded-xl border border-border bg-background/60 px-3.5 py-2 backdrop-blur-sm">
+            <div className="flex items-center gap-2 rounded-xl border border-border bg-background/60 px-3.5 py-2 backdrop-blur-sm">
               <Calendar size={16} className="text-[#C9A04F]" />
               <div className="text-right">
                 <div className="text-[10px] text-muted-foreground">Today</div>
@@ -490,13 +348,6 @@ export function AttendanceView() {
               <ShieldCheck size={20} className="text-[#C9A04F]" />
               <h2 className="text-lg font-bold text-foreground">Fast Member Check-In</h2>
             </div>
-            <button
-              onClick={openQrScanner}
-              className="text-xs font-semibold text-[#C9A04F] hover:underline flex items-center gap-1"
-            >
-              <QrCode size={13} />
-              <span>QR Scan</span>
-            </button>
           </div>
 
           <div className="mt-5 space-y-4">
@@ -672,7 +523,7 @@ export function AttendanceView() {
                   Gym Floor is Currently Empty
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Use the quick check-in search or QR scanner to log members entering the facility.
+                  Use the quick check-in search to log members entering the facility.
                 </p>
               </div>
             ) : (
@@ -914,181 +765,6 @@ export function AttendanceView() {
         </div>
       </div>
 
-      {/* QR Scanner Modal (Module 5) */}
-      {isQrScannerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
-            <button
-              onClick={closeQrScanner}
-              className="absolute right-4 top-4 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <X size={18} />
-            </button>
-
-            <div className="flex items-center gap-2 border-b border-border pb-4">
-              <Camera size={20} className="text-[#C9A04F]" />
-              <h2 className="text-lg font-bold text-foreground">Member QR Check-In Scanner</h2>
-            </div>
-
-            {/* In-Modal Top Alert Banner */}
-            {scannerNotification && (
-              <div
-                className={`mt-4 flex items-start justify-between gap-2.5 rounded-xl border p-3.5 text-xs font-medium animate-in fade-in slide-in-from-top-1 ${scannerNotification.type === "warning"
-                  ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                  : scannerNotification.type === "error"
-                    ? "border-red-500/30 bg-red-500/15 text-red-400"
-                    : "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
-                  }`}
-              >
-                <div className="flex items-start gap-2">
-                  {scannerNotification.type === "warning" ? (
-                    <AlertTriangle size={16} className="shrink-0 text-amber-400 mt-0.5" />
-                  ) : scannerNotification.type === "error" ? (
-                    <AlertCircle size={16} className="shrink-0 text-red-400 mt-0.5" />
-                  ) : (
-                    <CheckCircle2 size={16} className="shrink-0 text-emerald-400 mt-0.5" />
-                  )}
-                  <span className="leading-relaxed">{scannerNotification.message}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (scannerTimeoutRef.current) {
-                      clearTimeout(scannerTimeoutRef.current);
-                      scannerTimeoutRef.current = null;
-                    }
-                    setScannerNotification(null);
-                  }}
-                  className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-                  aria-label="Dismiss notification"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-
-            {/* Camera Viewport Area */}
-            <div className="mt-5 space-y-4">
-              <div className="relative mx-auto h-56 w-full overflow-hidden rounded-xl border border-border bg-black flex items-center justify-center">
-                {cameraState === "active" ? (
-                  <>
-                    <video
-                      ref={videoRef}
-                      autoPlay
-                      playsInline
-                      muted
-                      className="h-full w-full object-cover"
-                    />
-                    {/* Viewport Reticle */}
-                    <div className="pointer-events-none absolute inset-6 rounded-xl border-2 border-dashed border-[#C9A04F] flex items-center justify-center">
-                      <div className="h-0.5 w-full bg-[#C9A04F]/60 animate-pulse"></div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="p-4 text-center">
-                    <Camera size={36} className="mx-auto text-muted-foreground/40 mb-2" />
-                    <p className="text-xs font-semibold text-foreground">
-                      {cameraState === "requesting"
-                        ? "Requesting camera permissions..."
-                        : cameraState === "denied"
-                          ? "Camera Permission Denied"
-                          : "Camera Unavailable"}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground mt-1 max-w-xs mx-auto">
-                      {cameraErrorMsg || "Use the manual Member ID entry fallback below to complete check-in."}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Status Note */}
-              <div className="rounded-xl border border-border bg-background/50 p-3 text-xs text-muted-foreground flex items-center justify-between">
-                <span>Scanner Status:</span>
-                <span className="font-semibold text-foreground">
-                  {cameraState === "active" ? "Camera Live (Waiting for code)" : "Manual Fallback Active"}
-                </span>
-              </div>
-
-              {/* Manual Member ID Entry Fallback */}
-              <div className="border-t border-border pt-4 space-y-3">
-                <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  Manual Member ID / QR Code Fallback
-                </label>
-
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Enter Member ID (e.g. GYM001)"
-                    value={manualQrInput}
-                    onChange={(e) => {
-                      setManualQrInput(e.target.value);
-                      if (scannerNotification) {
-                        if (scannerTimeoutRef.current) {
-                          clearTimeout(scannerTimeoutRef.current);
-                          scannerTimeoutRef.current = null;
-                        }
-                        setScannerNotification(null);
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        if (!manualQrInput.trim()) {
-                          showScannerNotification("Please enter a Member ID.", "error");
-                          return;
-                        }
-                        executeCheckIn(manualQrInput.trim(), { fromScanner: true });
-                      }
-                    }}
-                    className="flex-1 rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-[#C9A04F] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!manualQrInput.trim()) {
-                        showScannerNotification("Please enter a Member ID.", "error");
-                        return;
-                      }
-                      executeCheckIn(manualQrInput.trim(), { fromScanner: true });
-                    }}
-                    className="rounded-xl bg-[#1A1815] px-4 py-2.5 text-xs font-bold text-[#FAF8F5] hover:bg-[#8E735B]"
-                  >
-                    Check In
-                  </button>
-                </div>
-
-                {/* Sample member chips */}
-                <div className="pt-1">
-                  <span className="text-[10px] text-muted-foreground">Quick test member codes:</span>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {sortMembersByNumericId(members).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => executeCheckIn(m.id, { fromScanner: true })}
-                        className="rounded-md border border-border bg-background px-2 py-0.5 text-[10px] font-mono text-muted-foreground hover:border-[#C9A04F] hover:text-[#C9A04F]"
-                      >
-                        {m.id}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Modal Actions */}
-              <div className="mt-6 flex justify-end border-t border-border pt-4">
-                <button
-                  type="button"
-                  onClick={closeQrScanner}
-                  className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  Close Scanner
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Manual Check-In Override Dialog (Module 7) */}
       {overrideTargetMember && (

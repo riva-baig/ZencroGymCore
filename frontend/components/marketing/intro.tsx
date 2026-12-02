@@ -39,7 +39,7 @@ export function MarketingIntro() {
                 Effortless Operations
               </h3>
               <p className="text-xs sm:text-sm text-[#7D756C] leading-relaxed font-light">
-                Sub-second QR check-ins, automated renewal reminders, and instant digital receipts.
+                Sub-second check-ins, automated renewal reminders, and instant digital receipts.
               </p>
             </div>
 

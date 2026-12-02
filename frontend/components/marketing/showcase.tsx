@@ -117,7 +117,7 @@ export function MarketingShowcase() {
               <div className="p-4 sm:p-5 rounded-xl bg-white border border-[#E8E2D9] space-y-3">
                 <div className="flex items-center justify-between pb-2 border-b border-[#F4EFE6]">
                   <span className="text-xs font-semibold text-[#1A1815]">Live Check-in Stream</span>
-                  <span className="text-[10px] text-[#A39B91]">Real-time QR</span>
+                  <span className="text-[10px] text-[#A39B91]">Live Check-In</span>
                 </div>
                 <div className="space-y-2.5 text-xs">
                   <div className="flex items-center justify-between">
